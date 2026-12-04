@@ -1,89 +1,91 @@
-# Core Canvas and Screen Rendering
+# Core Canvas, Screen & RenderContext
 
-The `NeoKolors.Tui.Core` project provides the double-buffered rendering engine that enables
-flicker-free updates on terminal screens. It manages off-screen cell buffers and translates
-differences into optimized ANSI streams.
+`NeoKolors.Tui.Core` provides the double-buffered rendering engine, scoped drawing context, and
+spatial hit-map infrastructure for flicker-free terminal UIs and inline widgets.
 
 ---
 
-## 1. Double-Buffered Rendering
-
-To prevent screen flickering caused by full terminal redrawing, NeoKolors uses a double-buffered
-grid system:
+## 1. Double-Buffered & Inline Rendering
 
 ```
-[Off-screen Canvas] ---> (Diff Engine / NKCharScreen) ---> [Terminal Screen Console]
-(NKCharCanvas)                                              (Draws only modified cells)
+[RenderContext] ---> [NKCharCanvas / NKCharScreen] ---> Diff ANSI Stream (Full-Screen App)
+                 \-> [NKInlineScreen]              ---> Relative Cursor Stream (Inline Widgets)
 ```
 
-1. **Off-Screen Canvas (`NKCharCanvas`)**: A 2D grid containing character cells (`CellInfo`) where
-   UI elements are drawn.
-2. **Screen Representation (`NKCharScreen`)**: Manages the visible terminal grid. It compares its
-   current buffer with the updated off-screen canvas, determines which cells have changed, and
-   writes only those updates to the stdout stream.
+1. **Off-Screen Canvas (`NKCharCanvas`)**: Stores a 2D array of `NKCell` entries (`Char`, `Style`,
+   `NKCellFlags`) along with per-cell Z-depth tracking (`ZLayers`).
+2. **Full-Screen Presenter (`NKCharScreen`)**: Implements `ICharScreen`, maintaining front and back
+   buffers and emitting minimal ANSI diffs when `Render()` is called.
+3. **Inline Presenter (`NKInlineScreen`)**: Implements `IInlineScreen`, tracking `RenderedHeight`
+   and
+   using relative cursor movements (`\e[{N}A\r`) to update output in-place inside standard
+   scrollback.
 
 ---
 
 ## 2. Core Abstractions
 
-### 2.1 Character Cell (`CellInfo`)
+### 2.1 `NKCell` and `NKCellFlags`
 
-Every position in the grid is represented by a
-**[CellInfo](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Tui/Core/CellInfo.cs)**
-struct containing:
+Every position in the grid holds an `NKCell` containing:
 
-* `Char`: The actual character (unicode code point) to render.
-* `Foreground`: Custom foreground color (`NKColor`).
-* `Background`: Custom background color (`NKColor`).
-* `Style`: Styled indicators (e.g. Bold, Italic, Underline) represented as flags.
+- `Char` (`char`): Character code unit (supports surrogate pairs and grapheme clusters via
+  `NKCellFlags`).
+- `Style` (`NKStyle`): 128-bit foreground, background, text decorations, and underline styling.
+- `Flags` (`NKCellFlags`): Cell metadata (`SINGLE`, `IMAGE`, `SURROGATE`, `CLUSTER`, `TRANSPARENT`,
+  etc.).
 
-### 2.2 Character Canvas (`ICharCanvas`)
+### 2.2 `ICharDrawer` & `ICharCanvas`
 
-**[ICharCanvas](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Tui/Core/ICharCanvas.cs)**
-represents a mutable grid of cells. It provides:
+- **`ICharDrawer`**: Common drawing surface implemented by `NKCharCanvas`, `NKCharScreen`,
+  `NKInlineScreen`, and `RenderContext`. Exposes `Draw(...)` overloads for `ICharCanvas`,
+  `AnsiChar`,
+  `AnsiString`, `SKImage`, plus `DrawHorizontalLine`, `DrawVerticalLine`, `DrawRect`, and `Clean()`.
+- **`ICharCanvas`**: Adds `Resize(Size2D)`, `ResetZ()`, and `Dim(...)` (`PopupBackdropEffect.DIM`,
+  `DITHER`, `SOLID`, `NONE`).
 
-* Coordinate-based writing (`this[x, y]`).
-* Sub-canvas placement and absolute layering offset operations.
-* Sixel image allocation boundaries.
+### 2.3 `RenderContext` & `RenderScope`
 
-### 2.3 Canvas Extensions (`CharCanvasExtensions`)
+`RenderContext` wraps an `ICharCanvas` and maintains a state stack (`RenderState`) tracking:
 
-Provides higher-level drawing functions:
+- `Origin` (`Point2D`)
+- `Clip` (`Rect2D?`) & `AllowOverflow` (`bool`)
+- `ZIndex` (`int`)
+- `CurrentStyle` (`NKStyle`)
+- `ContextArea` (`Rect2D?`) & `HitMap` (`HitMap?`)
 
-* Drawing borders (rounded, thin, thick, double, inset/outset shadows).
-* Drawing filled or hollow rectangles.
-* Applying styles/background colors selectively to grid regions.
+Use `using (context.PushScope(...))` (or `PushOffset`, `PushClip`, `PushZIndex`, `PushStyle`) so
+drawing state automatically restores when the scope exits.
+
+### 2.4 `HitMap` & `HitTarget`
+
+During a render pass, interactive elements register bounding boxes in `context.HitMap` via
+`context.RegisterHitTarget(...)` with a `HitTestBehavior` (`OPAQUE`, `TRANSLUCENT`, `NONE`).
+`HitMap.HitTest(Point2D)` resolves the top-most target by `ZIndex` and `PaintOrder`.
 
 ---
 
-## 3. Basic Canvas Drawing Example
-
-Below is an example showing how to build an off-screen canvas, draw a bordered box, and render it
-using the screen engine:
+## 3. Canvas Drawing & Scoped Context Example
 
 ```csharp
 using Metriks;
 using NeoKolors.Common;
 using NeoKolors.Tui.Core;
 
-// 1. Initialize a 80x25 canvas
-var canvas = new NKCharCanvas(80, 25);
-
-// 2. Define drawing bounds
-var region = new Rectangle(new Point2D(5, 5), new Point2D(40, 15));
-
-// 3. Define border style
-var border = BorderStyle.GetRounded(NKColor.FromRgb(0, 255, 0));
-
-// 4. Draw border & apply background style
-canvas.PlaceRectangle(region, border);
-canvas.StyleBackground(
-    new Rectangle(new Point2D(6, 6), new Point2D(39, 14)), 
-    NKColor.FromRgb(20, 20, 20)
-);
-
-// 5. Render canvas onto the primary screen
 var screen = new NKCharScreen(new Size2D(80, 25));
-screen.Place(canvas, Point2D.Zero);
-screen.Render(); // Outputs ANSI diffs to stdout
+var context = new RenderContext(screen);
+
+var boxRect = new Rect2D(5, 3, 35, 10);
+var border  = NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180));
+
+using (context.PushScope(origin: new Point2D(5, 3), clip: boxRect)) {
+    context.DrawRect(
+        new AnsiChar(' ', new NKStyle(NKColor.Inherit, NKColor.FromRgb(20, 24, 34))),
+        1, 1, 33, 8, z: 0
+    );
+    border.Draw(new Rect2D(0, 0, 35, 10), context, z: 1);
+    context.Draw(new AnsiString("Scoped Drawing!", new NKStyle(NKColor.White, styles: NKTextStyles.BOLD)), 3, 2, z: 2);
+}
+
+screen.Render();
 ```

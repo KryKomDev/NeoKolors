@@ -50,6 +50,27 @@ public readonly record struct NKColor : IFormattable, IParsable<NKColor> {
     public uint           AsRgb     => _value & 0x00ffffff;
     public NKConsoleColor AsPalette => (NKConsoleColor)(_value & 0x000000ff);
 
+    /// <summary>
+    ///     Resolves this color to its effective 24-bit RGB components.
+    ///     For RGB colors, extracts the components directly.
+    ///     For Palette colors, queries <see cref="NKPaletteResolver" />.
+    ///     For Default colors, returns standard foreground (204, 204, 204) or background (0, 0, 0)
+    ///     defaults.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public (byte R, byte G, byte B) ToRgbComponents(bool isBackground = false) {
+        if (IsRgb) {
+            var raw = AsRgb;
+
+            return ((byte)(raw >> 16), (byte)(raw >> 8), (byte)raw);
+        }
+
+        if (IsPalette)
+            return NKPaletteResolver.GetRgbComponents(AsPalette);
+
+        return isBackground ? ((byte)0, (byte)0, (byte)0) : ((byte)204, (byte)204, (byte)204);
+    }
+
     // ====== CONSTRUCTORS ======
 
     public NKColor(int rgb) {

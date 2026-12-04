@@ -33,7 +33,7 @@ public sealed class LinuxOutput : IDisposable {
 
         var maxByteCount = Encoding.UTF8.GetMaxByteCount(text.Length);
         var rented       = maxByteCount > 2048 ? ArrayPool<byte>.Shared.Rent(maxByteCount) : null;
-        var byteBuffer   = rented       != null ? rented : stackalloc byte[maxByteCount];
+        var byteBuffer   = rented ?? stackalloc byte[maxByteCount];
 
         var writtenBytes = Encoding.UTF8.GetBytes(text, byteBuffer);
 

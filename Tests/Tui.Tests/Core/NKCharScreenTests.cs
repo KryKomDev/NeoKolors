@@ -107,9 +107,46 @@ public class NKCharScreenTests {
 
             var diffOutput = mockOutputDriver.Output.ToString();
             Assert.NotEmpty(diffOutput);
-            Assert.Contains("\x1b[5;8H", diffOutput);
-            Assert.Contains("Z",         diffOutput);
+            Assert.Contains("\e[5;8H", diffOutput);
+            Assert.Contains("Z",       diffOutput);
             Assert.DoesNotContain("\n", diffOutput);
+        }
+        finally {
+            NKConsole.OutputDriver = originalOutputDriver;
+            NKConsole.InputDriver  = originalInputDriver;
+        }
+    }
+
+    [Fact]
+    public void Render_HyperlinkCells_EmitsAndClosesOsc8Sequences() {
+        var originalOutputDriver = NKConsole.OutputDriver;
+        var originalInputDriver  = NKConsole.InputDriver;
+
+        var mockOutputDriver = new MockOutputDriver();
+        var mockInputDriver  = new MockInputDriver();
+
+        NKConsole.OutputDriver = mockOutputDriver;
+        NKConsole.InputDriver  = mockInputDriver;
+
+        try {
+            const string url    = "https://github.com/KryKomDev/NeoKolors";
+            var          screen = new NKCharScreen(20, 4);
+            screen.Draw(AnsiString.Link("Click", url), 0, 0, 0);
+            screen.Draw(new AnsiString(" Plain"),      5, 0, 0);
+
+            screen.Render();
+
+            var output = mockOutputDriver.Output.ToString();
+            Assert.Contains($"\e]8;;{url}\e\\Click\e]8;;\e\\ Plain", output);
+
+            // Second frame: clear the link and assert differential update closes properly without leaving dangling links
+            mockOutputDriver.Output.Clear();
+            screen.Draw(new AnsiString("Clear"), 0, 0, 0);
+            screen.Render();
+
+            var diff = mockOutputDriver.Output.ToString();
+            Assert.Contains("Clear", diff);
+            Assert.DoesNotContain(url, diff);
         }
         finally {
             NKConsole.OutputDriver = originalOutputDriver;

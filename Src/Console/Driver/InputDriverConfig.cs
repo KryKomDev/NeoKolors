@@ -12,15 +12,15 @@ namespace NeoKolors.Console;
 /// </summary>
 public record InputDriverConfig {
 
-    public bool ReportFocus { get; init; } = true;
-    public bool ReportResize { get; init; } = true;
-    public bool BracketedPaste { get; init; } = false;
-    public ReportedMouseEvents MouseReportLevel { get; init; } = ReportedMouseEvents.NONE;
+    public bool                ReportFocus         { get; init; } = true;
+    public bool                ReportResize        { get; init; } = true;
+    public bool                BracketedPaste      { get; init; } = false;
+    public ReportedMouseEvents MouseReportLevel    { get; init; } = ReportedMouseEvents.NONE;
     public MouseReportProtocol MouseReportProtocol { get; init; } = MouseReportProtocol.SGR;
-    public bool CtrlCForceQuits { get; init; } = true;
-    public TimeSpan RefreshInterval { get; init; } = TimeSpan.FromMilliseconds(10);
-    public TimeSpan VTRequestTimeout { get; init; } = TimeSpan.FromMilliseconds(100);
-    public int VTRequestMaxRetries { get; init; } = 1;
+    public bool                CtrlCForceQuits     { get; init; } = true;
+    public TimeSpan            RefreshInterval     { get; init; } = TimeSpan.FromMilliseconds(10);
+    public TimeSpan            VTRequestTimeout    { get; init; } = TimeSpan.FromMilliseconds(100);
+    public int                 VTRequestMaxRetries { get; init; } = 1;
 
     public InputDriverConfig() { }
 
@@ -41,7 +41,7 @@ public record InputDriverConfig {
         BracketedPaste      = bracketedPaste;
         MouseReportProtocol = mouseReportProtocol;
         CtrlCForceQuits     = ctrlCForceQuits;
-        RefreshInterval     = refreshInterval ?? TimeSpan.FromMilliseconds(10);
+        RefreshInterval     = refreshInterval  ?? TimeSpan.FromMilliseconds(10);
         VTRequestTimeout    = vtRequestTimeout ?? TimeSpan.FromMilliseconds(100);
         VTRequestMaxRetries = vtRequestMaxRetries;
     }

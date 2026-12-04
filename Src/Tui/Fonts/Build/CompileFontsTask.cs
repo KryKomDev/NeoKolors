@@ -84,7 +84,7 @@ public class CompileFontsTask : Microsoft.Build.Utilities.Task {
                 if (!ProcessFont(fontItem, baseDir, resolvedOutputDir, outputList))
                     return false;
 
-            OutputFiles = outputList.ToArray();
+            OutputFiles = [.. outputList];
 
             return true;
         }

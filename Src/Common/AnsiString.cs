@@ -66,11 +66,17 @@ public sealed class AnsiString :
 
     private readonly string            _text;
     private readonly List<StyleMarker> _styles;
+    private readonly string?           _linkUrl;
 
     /// <summary>
     ///     Gets the plain text value without ANSI escape sequences.
     /// </summary>
     public string Plain => _text;
+
+    /// <summary>
+    ///     Gets the optional OSC 8 hyperlink URL associated with this string.
+    /// </summary>
+    public string? LinkUrl => _linkUrl;
 
     /// <summary>
     ///     Gets an immutable array containing style markers applied to the text.
@@ -156,7 +162,7 @@ public sealed class AnsiString :
         foreach (var c in chars) {
             sb.Append(c.Char);
 
-            var effectiveStyle = currentStyle.With(c.Style);
+            var effectiveStyle = index == 0 ? c.Style : currentStyle.With(c.Style);
 
             if (HasStyleChanged(currentStyle, effectiveStyle)) {
                 _styles.Add(new StyleMarker(index, effectiveStyle));
@@ -178,12 +184,56 @@ public sealed class AnsiString :
     /// <param name="style">The style to apply to the entire string.</param>
     public AnsiString(string text, NKStyle style) {
         _text = text ?? throw new ArgumentNullException(nameof(text));
-        var resolved = NKStyle.Default.With(style);
+        var resolved = NKStyle.Inherit.With(style);
 
-        _styles = !HasStyleChanged(NKStyle.Default, resolved) || text.Length == 0
+        _styles = !HasStyleChanged(NKStyle.Inherit, resolved) || text.Length == 0
             ? []
             : [new StyleMarker(0, resolved)];
     }
+
+    /// <summary>
+    ///     Represents an immutable sequence of text characters with associated ANSI styling
+    ///     information.
+    /// </summary>
+    /// <remarks>
+    ///     Stores the plain text separately from style markers, allowing formatted terminal text
+    ///     to be inspected, combined, enumerated, cloned, and compared while preserving style
+    ///     transitions.
+    /// </remarks>
+    public AnsiString(AnsiString text, NKStyle style) {
+        var res = text.AddStyle(style);
+
+        _text    = res._text;
+        _styles  = res._styles;
+        _linkUrl = text._linkUrl;
+    }
+
+    private AnsiString(string text, List<StyleMarker> styles, string? linkUrl) {
+        _text    = text;
+        _styles  = styles;
+        _linkUrl = linkUrl;
+    }
+
+    /// <summary>
+    ///     Creates an <see cref="AnsiString" /> configured as an OSC 8 hyperlink.
+    /// </summary>
+    /// <param name="text">The visible hyperlink label.</param>
+    /// <param name="url">The target hyperlink URL.</param>
+    /// <param name="style">Optional text style to apply to the label.</param>
+    /// <returns>A new <see cref="AnsiString" /> with <see cref="LinkUrl" /> set.</returns>
+    public static AnsiString Link(string text, string url, NKStyle? style = null) {
+        var baseStr = style.HasValue ? new AnsiString(text, style.Value) : new AnsiString(text);
+
+        return baseStr.WithLink(url);
+    }
+
+    /// <summary>
+    ///     Returns a copy of this <see cref="AnsiString" /> with the specified OSC 8 hyperlink
+    ///     URL.
+    /// </summary>
+    /// <param name="url">The hyperlink URL, or <c>null</c> to clear the link.</param>
+    /// <returns>A new <see cref="AnsiString" /> instance.</returns>
+    public AnsiString WithLink(string? url) => _linkUrl == url ? this : new AnsiString(_text, [.. _styles], url);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool HasStyleChanged(NKStyle current, NKStyle next) =>
@@ -197,9 +247,9 @@ public sealed class AnsiString :
     ///     Represents a styled string with ANSI-compatible formatting.
     ///     Provides mechanisms to manage, manipulate, and render styled text.
     /// </summary>
-    public AnsiString(string text, List<StyleMarker> styles) {
+    public AnsiString(string text, params IEnumerable<StyleMarker> styles) {
         _text   = text;
-        _styles = styles;
+        _styles = styles as List<StyleMarker> ?? [.. styles];
     }
 
     #endregion
@@ -220,7 +270,7 @@ public sealed class AnsiString :
             return NKStyle.Default;
 
         var marker = new StyleMarker(index, NKStyle.Default);
-        var pos    = _styles.BinarySearch(marker, StyleMarkerComparer.Instance);
+        var pos    = _styles.BinarySearch(marker, StyleMarkerComparer.INSTANCE);
 
         if (pos >= 0)
             return _styles[pos].Style;
@@ -239,7 +289,7 @@ public sealed class AnsiString :
     /// </summary>
     /// <param name="style">The new style to apply.</param>
     /// <returns>A new <see cref="AnsiString" /> instance.</returns>
-    public AnsiString ApplyStyle(NKStyle style) => new(_text, style);
+    public AnsiString ApplyStyle(NKStyle style) => new AnsiString(_text, style).WithLink(_linkUrl);
 
     /// <summary>
     ///     Returns a new <see cref="AnsiString" /> where the style of a range starting
@@ -282,7 +332,7 @@ public sealed class AnsiString :
             // Overwrite with the new style
             chars[i] = new AnsiChar(chars[i].Char, style);
 
-        return new AnsiString(chars);
+        return new AnsiString(chars).WithLink(_linkUrl);
     }
 
     /// <summary>
@@ -359,7 +409,7 @@ public sealed class AnsiString :
             chars[i] = new AnsiChar(chars[i].Char, composed);
         }
 
-        return new AnsiString(chars);
+        return new AnsiString(chars).WithLink(_linkUrl);
     }
 
     /// <summary>
@@ -455,7 +505,7 @@ public sealed class AnsiString :
         for (var i = startIndex; i < startIndex + length; i++)
             chars[i] = new AnsiChar(chars[i].Char, modifier(chars[i].Style, i));
 
-        return new AnsiString(chars);
+        return new AnsiString(chars).WithLink(_linkUrl);
     }
 
     /// <summary>
@@ -733,7 +783,7 @@ public sealed class AnsiString :
             var c = _text[i];
 
             if (c == '\n') {
-                lines.Add(new AnsiString(current));
+                lines.Add(new AnsiString(current).WithLink(_linkUrl));
                 current.Clear();
                 lastSpaceIdx = -1;
 
@@ -751,7 +801,7 @@ public sealed class AnsiString :
             if (lastSpaceIdx != -1) {
                 // Break at last space
                 var lineChars = current.Take(lastSpaceIdx).ToList();
-                lines.Add(new AnsiString(lineChars));
+                lines.Add(new AnsiString(lineChars).WithLink(_linkUrl));
 
                 // Remove the space and everything before it from current
                 current.RemoveRange(0, lastSpaceIdx + 1);
@@ -759,7 +809,7 @@ public sealed class AnsiString :
             else {
                 // No space, break at width
                 var lineChars = current.Take(width).ToList();
-                lines.Add(new AnsiString(lineChars));
+                lines.Add(new AnsiString(lineChars).WithLink(_linkUrl));
                 current.RemoveRange(0, width);
             }
 
@@ -767,9 +817,9 @@ public sealed class AnsiString :
         }
 
         if (current.Count > 0)
-            lines.Add(new AnsiString(current));
+            lines.Add(new AnsiString(current).WithLink(_linkUrl));
 
-        return lines.ToArray();
+        return [.. lines];
     }
 
     /// <summary>
@@ -820,7 +870,7 @@ public sealed class AnsiString :
             if (marker.Index > startIndex && marker.Index < startIndex + length)
                 newStyles.Add(new StyleMarker(marker.Index - startIndex, marker.Style));
 
-        return new AnsiString(newValue, CleanupMarkers(newStyles));
+        return new AnsiString(newValue, CleanupMarkers(newStyles), _linkUrl);
     }
 
     /// <summary>
@@ -850,7 +900,15 @@ public sealed class AnsiString :
         foreach (var marker in str1._styles)
             newStyles.Add(new StyleMarker(marker.Index + offset, marker.Style));
 
-        return new AnsiString(newValue, CleanupMarkers(newStyles));
+        var linkUrl = str0._text.Length == 0
+            ? str1._linkUrl
+            : str1._text.Length == 0
+                ? str0._linkUrl
+                : str0._linkUrl == str1._linkUrl
+                    ? str0._linkUrl
+                    : null;
+
+        return new AnsiString(newValue, CleanupMarkers(newStyles), linkUrl);
     }
 
     /// <summary>
@@ -913,14 +971,14 @@ public sealed class AnsiString :
     ///     styles.
     /// </summary>
     /// <returns>A new <see cref="AnsiString" /> instance.</returns>
-    public AnsiString ToUpper() => new(_text.ToUpper(), [.. _styles]);
+    public AnsiString ToUpper() => new(_text.ToUpper(CultureInfo.CurrentCulture), [.. _styles], _linkUrl);
 
     /// <summary>
     ///     Returns a copy of this string converted to lowercase, preserving all
     ///     styles.
     /// </summary>
     /// <returns>A new <see cref="AnsiString" /> instance.</returns>
-    public AnsiString ToLower() => new(_text.ToLower(), [.. _styles]);
+    public AnsiString ToLower() => new(_text.ToLower(CultureInfo.CurrentCulture), [.. _styles], _linkUrl);
 
     /// <summary>
     ///     Removes all leading and trailing white-space characters from the current
@@ -1062,7 +1120,7 @@ public sealed class AnsiString :
     ///     The character to replace all occurrences of <paramref name="oldChar" />.
     /// </param>
     /// <returns>A new <see cref="AnsiString" /> instance.</returns>
-    public AnsiString Replace(char oldChar, char newChar) => new(_text.Replace(oldChar, newChar), [.. _styles]);
+    public AnsiString Replace(char oldChar, char newChar) => new(_text.Replace(oldChar, newChar), [.. _styles], _linkUrl);
 
     /// <summary>
     ///     Returns a new string in which all occurrences of a specified string in the
@@ -1099,7 +1157,7 @@ public sealed class AnsiString :
                 i++;
             }
 
-        return new AnsiString(result);
+        return new AnsiString(result).WithLink(_linkUrl);
     }
 
     /// <summary>
@@ -1127,7 +1185,7 @@ public sealed class AnsiString :
 
         parts.Add(Substring(lastIndex));
 
-        return parts.ToArray();
+        return [.. parts];
     }
 
     /// <summary>
@@ -1441,7 +1499,7 @@ public sealed class AnsiString :
         if (string.IsNullOrEmpty(colorStr))
             return false;
 
-        var processed = colorStr.Replace('-', '_').ToUpper();
+        var processed = colorStr.Replace('-', '_').ToUpper(CultureInfo.InvariantCulture);
 
         if (processed.Length == 6 &&
             processed.All(c => c is >= '0' and <= '9' or >= 'A' and <= 'F' or >= 'a' and <= 'f')) {
@@ -1502,7 +1560,7 @@ public sealed class AnsiString :
         if (ReferenceEquals(this, other))
             return true;
 
-        if (_text != other._text)
+        if (_text != other._text || _linkUrl != other._linkUrl)
             return false;
 
         if (_styles.Count != other._styles.Count)
@@ -1526,6 +1584,7 @@ public sealed class AnsiString :
     public override int GetHashCode() {
         unchecked {
             var hash = _text.GetHashCode();
+            hash = (hash * 397) ^ (_linkUrl?.GetHashCode() ?? 0);
 
             foreach (var marker in _styles) {
                 hash = (hash * 397) ^ marker.Index;
@@ -1551,7 +1610,7 @@ public sealed class AnsiString :
     ///     Note that since the class is immutable, this is mostly for interface
     ///     compliance.
     /// </summary>
-    public AnsiString Clone() => new(_text, [.. _styles]);
+    public AnsiString Clone() => new(_text, [.. _styles], _linkUrl);
 
     object ICloneable.Clone() => Clone();
 
@@ -1565,34 +1624,42 @@ public sealed class AnsiString :
         if (_text.Length == 0)
             return string.Empty;
 
-        if (_styles.Count == 0)
-            return _text;
+        string rendered;
 
-        var sb           = new StringBuilder();
-        var currentStyle = NKStyle.Default;
-        var lastIndex    = 0;
+        if (_styles.Count == 0) {
+            rendered = _text;
+        }
+        else {
+            var sb           = new StringBuilder();
+            var currentStyle = NKStyle.Default;
+            var lastIndex    = 0;
 
-        foreach (var marker in _styles) {
-            // Append text since last marker
-            if (marker.Index > lastIndex)
-                sb.Append(_text, lastIndex, marker.Index - lastIndex);
+            foreach (var marker in _styles) {
+                // Append text since last marker
+                if (marker.Index > lastIndex)
+                    sb.Append(_text, lastIndex, marker.Index - lastIndex);
 
-            // Append style change
-            sb.Append(NKStyle.GetEscSeq(currentStyle, marker.Style));
+                // Append style change
+                sb.Append(NKStyle.GetEscSeq(currentStyle, marker.Style));
 
-            currentStyle = marker.Style;
-            lastIndex    = marker.Index;
+                currentStyle = marker.Style;
+                lastIndex    = marker.Index;
+            }
+
+            // Append remaining text
+            if (lastIndex < _text.Length)
+                sb.Append(_text, lastIndex, _text.Length - lastIndex);
+
+            // Reset style at the end
+            if (currentStyle != NKStyle.Default)
+                sb.Append(NKStyle.GetEscSeq(currentStyle, NKStyle.Default));
+
+            rendered = sb.ToString();
         }
 
-        // Append remaining text
-        if (lastIndex < _text.Length)
-            sb.Append(_text, lastIndex, _text.Length - lastIndex);
-
-        // Reset style at the end
-        if (currentStyle != NKStyle.Default)
-            sb.Append(NKStyle.GetEscSeq(currentStyle, NKStyle.Default));
-
-        return sb.ToString();
+        return string.IsNullOrEmpty(_linkUrl)
+            ? rendered
+            : EscapeCodes.GetLink(_linkUrl, rendered);
     }
 
     public static implicit operator string?(AnsiString? value) => value?.ToString();
@@ -1604,7 +1671,7 @@ public sealed class AnsiString :
 
     #region Markers
 
-    public class StyleMarker {
+    public record StyleMarker {
 
         public StyleMarker(int index, NKStyle style) {
             Index = index;
@@ -1615,10 +1682,12 @@ public sealed class AnsiString :
         public NKStyle Style { get; }
 
         public static StyleMarker Default => new(-1, NKStyle.Default);
+
+        public override string ToString() => $"{{ Index: {Index}, Style: {Style.ToDbgString()} }}";
     }
 
     private class StyleMarkerComparer : IComparer<StyleMarker> {
-        public static readonly StyleMarkerComparer Instance = new();
+        public static readonly StyleMarkerComparer INSTANCE = new();
 
         public int Compare(StyleMarker? x, StyleMarker? y) {
             return (x, y) switch {

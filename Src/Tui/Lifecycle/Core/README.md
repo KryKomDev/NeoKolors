@@ -46,14 +46,12 @@ FPS averages:
 using NeoKolors.Tui.Lifecycle.Core;
 
 var clock = new FrameClock();
-clock.Start();
 
 while (isRunning) {
     DeltaTime dt = clock.Tick();
-    
-    double fps = clock.FramesPerSecond;
+
     double smoothedFps = clock.SmoothedFps;
-    long totalFrames = clock.TotalFrames;
+    ulong totalFrames = clock.FrameCount;
 }
 ```
 
@@ -68,14 +66,14 @@ consumes variable frame delta times and executes exact fixed updates:
 ```csharp
 using NeoKolors.Tui.Lifecycle.Core;
 
-var accumulator = new FixedTimestepAccumulator(targetTps: 60);
+var accumulator = new FixedTimestepAccumulator(targetStep: TimeSpan.FromSeconds(1.0 / 60.0));
 
 // Inside your main loop:
 accumulator.Accumulate(variableDeltaTime);
 
-while (accumulator.ShouldUpdate()) {
+while (accumulator.Step(out TimeSpan fixedDelta)) {
     // Exactly 1/60th second step:
-    physicsWorld.Step(accumulator.FixedDeltaTime);
+    physicsWorld.Step(fixedDelta);
 }
 
 // Alpha blend factor for interpolation between physics frames:
@@ -84,19 +82,19 @@ double alpha = accumulator.Alpha;
 
 ---
 
-### 4. Scene Stack (`SceneStack` & `IScene`)
+### 4. Scene Stack (`SceneStack<TContext>` & `IScene<TContext>`)
 
 Manages multi-screen applications and game states (e.g. Main Menu, Settings, Gameplay, Game Over):
 
 ```csharp
 using NeoKolors.Tui.Lifecycle.Core;
 
-var sceneStack = new SceneStack();
-sceneStack.Push(new MainMenuScene());
+var sceneStack = new SceneStack<MySceneContext>();
+sceneStack.PushScene(new MainMenuScene(), context);
 
 // Transition to new game:
-sceneStack.Push(new GameplayScene());
+sceneStack.PushScene(new GameplayScene(), context);
 
 // Return to menu:
-sceneStack.Pop();
+sceneStack.PopScene(context);
 ```

@@ -17,7 +17,7 @@ namespace NeoKolors.Console;
 public class DotnetOutputDriver : IOutputDriver {
     private bool _disposed = false;
 
-    public void Write(ReadOnlySpan<char> value) => Stdio.Write(value.ToArray());
+    public void Write(ReadOnlySpan<char> value) => Stdio.Write([.. value]);
     public void Write(string             value) => Stdio.Write(value);
 
     ~DotnetOutputDriver() {

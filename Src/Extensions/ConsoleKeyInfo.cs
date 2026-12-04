@@ -1,6 +1,8 @@
 ﻿// NeoKolors
 // Copyright (c) 2025 KryKom
 
+using System.Globalization;
+
 namespace NeoKolors.Extensions;
 
 public static class ConsoleKeyInfoExtensions {
@@ -37,31 +39,31 @@ public static class ConsoleKeyInfoExtensions {
             switch (c) {
                 case '\b': {
                     key = ConsoleKey.Backspace;
-                }
 
                     break;
+                }
                 case '\t': {
                     key = ConsoleKey.Tab;
-                }
 
                     break;
+                }
                 case '\r':
                 case '\n': {
                     key = ConsoleKey.Enter;
-                }
 
                     break;
+                }
                 case '\e': {
                     // ESC
                     key = ConsoleKey.Escape;
-                }
 
                     break;
+                }
                 case ' ': {
                     key = ConsoleKey.Spacebar;
-                }
 
                     break;
+                }
                 case '0': key = ConsoleKey.D0; break;
                 case '1': key = ConsoleKey.D1; break;
                 case '2': key = ConsoleKey.D2; break;
@@ -75,7 +77,7 @@ public static class ConsoleKeyInfoExtensions {
                 default: {
                     // Handle letters
                     if (char.IsLetter(c)) {
-                        var upperC = char.ToUpper(c);
+                        var upperC = char.ToUpper(c, CultureInfo.InvariantCulture);
 
                         if (char.IsUpper(c) && !char.IsLower(c))
                             modifiers = ConsoleModifiers.Shift;

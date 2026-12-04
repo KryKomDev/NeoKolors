@@ -15,22 +15,24 @@ queries through interfaces:
 classDiagram
     class IInputDriver {
         <<interface>>
-        +event Action~ConsoleKeyInfo~ Key
-        +event Action~MouseEventInfo~ Mouse
-        +event Action FocusIn
-        +event Action FocusOut
+        +event KeyEventHandler Key
+        +event MouseEventHandler Mouse
+        +event ResizeEventHandler Resize
+        +event PasteEventHandler Paste
+        +event FocusInEventHandler FocusIn
+        +event FocusOutEventHandler FocusOut
+        +event VTQueryResponseHandler VTQuery
         +Start()
         +Stop()
+        +RequestVTQuery(VTQuery request)
+        +GetSize() Size2D
     }
     
     class IOutputDriver {
         <<interface>>
-        +Write(string text)
-        +Flush()
-        +SetCursorPosition(int x, int y)
-        +ShowCursor(bool show)
-        +EnableAltBuffer(bool enable)
-        +SetMouseReporting(MouseReportProtocol protocol, MouseReportLevel level)
+        +Write(ReadOnlySpan~char~ value)
+        +Write(string value)
+        +WriteLine(string value)
     }
 
     class LinuxInputDriver {
@@ -57,19 +59,20 @@ classDiagram
 
 ### 1.1 Input Drivers
 
-* **`IInputDriver`**: Declares events for key presses, mouse clicks/movements, and focus changes.
+* **`IInputDriver`**: Declares events for key presses, mouse clicks/movements, resize, paste, VT
+  queries, and focus changes.
 * **`LinuxInputDriver`**: Native Linux input driver utilizing direct POSIX `termios` configuration,
-  non-blocking asynchronous file descriptor polling via `epoll`, and SGR (1006) mouse protocol
-  parsing.
+  non-blocking asynchronous file descriptor polling via `poll()` + self-pipe, `SIGWINCH` resize
+  handling, and SGR (1006) mouse protocol parsing.
 * **`WindowsInputDriver`**: Native Windows Console API driver leveraging `kernel32.dll` and
   `ReadConsoleInputW` for low-level input record capturing.
 * **`DotnetInputDriver`**: Managed fallback driver that polls `System.Console.ReadKey` and parses
-  incoming ANSI escape sequences.
+  incoming ANSI escape sequences via `DotnetAnsiParser`.
 
 ### 1.2 Output Drivers
 
-* **`IOutputDriver`**: Declares primitives to write to the terminal, move cursors, toggle screen
-  buffers, and configure mouse tracking.
+* **`IOutputDriver`**: Declares primitives to write characters, spans, strings, and lines to the
+  terminal stream.
 * **`LinuxOutputDriver`**: Native Linux POSIX terminal output driver with optimized unbuffered
   standard output writing.
 * **`WindowsOutputDriver`**: Windows Console API driver enabling Virtual Terminal Processing
@@ -104,7 +107,6 @@ Instead of polling `Console.ReadKey`, subscribe to clean events:
 
 ```csharp
 using NeoKolors.Console;
-using NeoKolors.Console.Ansi.Mouse;
 
 NKConsole.Key += e => {
     if (e.Down && e.Key == KeyCode.ESCAPE) {

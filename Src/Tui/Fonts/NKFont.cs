@@ -222,7 +222,7 @@ public class NKFont : IAsciiFont {
 
         var keyValuePairs = standardGlyphs
                 as KeyValuePair<NKGlyphSymbol, NKGlyph>[]
-            ?? standardGlyphs.ToArray();
+            ?? [.. standardGlyphs];
 
         _fontBaseline = keyValuePairs.Any()
             ? keyValuePairs.Max(g => g.Value.BaselineOffset + g.Value.Height)
@@ -1050,8 +1050,8 @@ public class NKFont : IAsciiFont {
                     lines.Add(
                         new RenderedLineInfo(
                             currentWidth,
-                            tokens.InRange(lineStart, i).ToArray(),
-                            offsets.InRange(lineStart, i).ToArray(),
+                            [.. tokens.InRange(lineStart, i)],
+                            [.. offsets.InRange(lineStart, i)],
                             false
                         )
                     );
@@ -1076,8 +1076,8 @@ public class NKFont : IAsciiFont {
                     lines.Add(
                         new RenderedLineInfo(
                             lastSpaceWidth,
-                            tokens.InRange(lineStart, j).ToArray(),
-                            offsets.InRange(lineStart, j).ToArray(),
+                            [.. tokens.InRange(lineStart, j)],
+                            [.. offsets.InRange(lineStart, j)],
                             true
                         )
                     );
@@ -1101,8 +1101,8 @@ public class NKFont : IAsciiFont {
                     lines.Add(
                         new RenderedLineInfo(
                             lastWidth,
-                            tokens.InRange(lineStart, i).ToArray(),
-                            offsets.InRange(lineStart, i).ToArray(),
+                            [.. tokens.InRange(lineStart, i)],
+                            [.. offsets.InRange(lineStart, i)],
                             true
                         )
                     );
@@ -1128,13 +1128,13 @@ public class NKFont : IAsciiFont {
             lines.Add(
                 new RenderedLineInfo(
                     currentOffset + widths[tokens.Length - 1],
-                    tokens.Skip(lineStart).ToArray(),
-                    offsets.Skip(lineStart).ToArray(),
+                    [.. tokens.Skip(lineStart)],
+                    [.. offsets.Skip(lineStart)],
                     false
                 )
             );
 
-        return lines.ToArray();
+        return [.. lines];
     }
 
     // ----- Variable - With Kerning ----- //
@@ -1500,7 +1500,7 @@ public class NKFont : IAsciiFont {
             i++;
         }
 
-        return tokens.ToArray();
+        return [.. tokens];
     }
 
     public readonly record struct Token {

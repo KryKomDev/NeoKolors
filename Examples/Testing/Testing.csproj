@@ -24,6 +24,10 @@
 
     <ItemGroup>
         <PackageReference Include="Brigadier.NET" Version="2.0.15-beta"/>
+        <PackageReference Update="MinVer" Version="8.0.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
     </ItemGroup>
 
 </Project>

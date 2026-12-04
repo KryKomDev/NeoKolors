@@ -17,9 +17,9 @@ public class CommandSyntax {
         _switches = [];
     }
 
-    public SyntaxElement[] Syntax   => _syntax.ToArray();
-    public FlagInfo[]      Flags    => _flags.ToArray();
-    public SwitchInfo[]    Switches => _switches.ToArray();
+    public SyntaxElement[] Syntax   => [.. _syntax];
+    public FlagInfo[]      Flags    => [.. _flags];
+    public SwitchInfo[]    Switches => [.. _switches];
 
     public void Add(SyntaxElement syntax)     => _syntax.Add(syntax);
     public void Add(FlagInfo      flag)       => _flags.Add(flag);

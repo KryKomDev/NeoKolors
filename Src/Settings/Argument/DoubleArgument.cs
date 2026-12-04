@@ -3,6 +3,7 @@
 // Copyright (c) 2025 KryKom
 //
 
+using System.Globalization;
 using NeoKolors.Settings.Attributes;
 
 namespace NeoKolors.Settings.Argument;
@@ -38,7 +39,7 @@ public class DoubleArgument : IArgument<double>, IXsdArgument {
             double v;
 
             try {
-                v = double.Parse(s);
+                v = double.Parse(s, CultureInfo.InvariantCulture);
             }
             catch (FormatException e) {
                 throw new ArgumentInputFormatException(typeof(double), s, e.Message);
@@ -67,7 +68,7 @@ public class DoubleArgument : IArgument<double>, IXsdArgument {
         double d;
 
         try {
-            d = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+            d = double.Parse(value, CultureInfo.InvariantCulture);
         }
         catch (System.Exception e) {
             throw new ArgumentInputFormatException(typeof(double), value, e.Message);

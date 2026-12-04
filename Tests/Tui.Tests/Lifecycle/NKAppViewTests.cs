@@ -39,13 +39,14 @@ public class NKAppViewTests {
         public void ResetZ()               { }
         public void Dispose()              { }
 
-        public void Draw(ICharCanvas            canvas, int x, int y, int z)                                                                 { }
-        public void Draw(AnsiChar               c,      int x, int y, int z)                                                                 { }
-        public void Draw(AnsiString             str,    int x, int y, int z)                                                                 { }
-        public void Draw(SkiaSharp.SKImage      image,  int x, int y, int w,   int h, int z, SkiaSharp.SKSamplingOptions sampling = default) { }
-        public void DrawVerticalLine(AnsiChar   c,      int x, int y, int len, int z)        { }
-        public void DrawHorizontalLine(AnsiChar c,      int x, int y, int len, int z)        { }
-        public void DrawRect(AnsiChar           c,      int x, int y, int w,   int h, int z) { }
+        public void Draw(ICharCanvas            canvas, int   x,              int      y,                 int                 z)                                                                                               { }
+        public void Draw(AnsiChar               c,      int   x,              int      y,                 int                 z)                                                                                               { }
+        public void Draw(AnsiString             str,    int   x,              int      y,                 int                 z)                                                                                               { }
+        public void Draw(SkiaSharp.SKImage      image,  int   x,              int      y,                 int                 w,                                int  h, int z, SkiaSharp.SKSamplingOptions sampling = default) { }
+        public void DrawVerticalLine(AnsiChar   c,      int   x,              int      y,                 int                 len,                              int  z)                                             { }
+        public void DrawHorizontalLine(AnsiChar c,      int   x,              int      y,                 int                 len,                              int  z)                                             { }
+        public void DrawRect(AnsiChar           c,      int   x,              int      y,                 int                 w,                                int  h,                int  z)                      { }
+        public void Dim(Rect2D                  area,   float factor = 0.35f, NKColor? scrimColor = null, PopupBackdropEffect effect = PopupBackdropEffect.DIM, char ditherChar = '░', bool dimPaletteAsRgb = true) { }
     }
 
     [Fact]

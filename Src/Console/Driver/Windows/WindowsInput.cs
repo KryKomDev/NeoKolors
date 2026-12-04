@@ -20,9 +20,10 @@ internal class WindowsInput : IDisposable {
 
     private static readonly NKLogger LOGGER = NKDebug.GetLogger<WindowsInput>();
 
-    private readonly WinVtInModes _originalModes;
-    private readonly nint         _handle;
-    private          bool         _disposed = false;
+    private readonly WinVtInModes     _originalModes;
+    private readonly nint             _handle;
+    private          bool             _disposed   = false;
+    private          WinInputRecord[] _readBuffer = [];
 
     public bool IsEnabled  { get; private set; }
     public bool IsDisabled => !IsEnabled;
@@ -35,7 +36,10 @@ internal class WindowsInput : IDisposable {
 
     private const WinVtInModes DISABLED_MODES = 0
         | WinVtInModes.ENABLE_QUICK_EDIT_MODE
-        | WinVtInModes.ENABLE_PROCESSED_INPUT;
+        | WinVtInModes.ENABLE_PROCESSED_INPUT
+        | WinVtInModes.ENABLE_LINE_INPUT
+        | WinVtInModes.ENABLE_ECHO_INPUT
+        | WinVtInModes.ENABLE_VIRTUAL_TERMINAL_INPUT;
 
     public WindowsInput() {
         _handle = GetStdIn();
@@ -118,14 +122,11 @@ internal class WindowsInput : IDisposable {
     ///     Returns true if there are one or more input events available for processing; otherwise,
     ///     false.
     /// </returns>
-    public bool HasInput() {
-        const int read = 1;
-        var       buff = Marshal.AllocHGlobal(Marshal.SizeOf<WinInputRecord>() * read);
+    public unsafe bool HasInput() {
+        WinInputRecord dummy;
 
-        if (!PeekConsoleInput(_handle, buff, read, out var eventsRead))
+        if (!PeekConsoleInput(_handle, (nint)(&dummy), 1, out var eventsRead))
             LOGGER.Error($"Failed to peek stdin buffer. Exit code: {GetLastError()}");
-
-        Marshal.FreeHGlobal(buff);
 
         return eventsRead > 0;
     }
@@ -185,30 +186,34 @@ internal class WindowsInput : IDisposable {
     ///     A boolean value indicating whether input events were successfully retrieved.
     ///     Returns true if one or more input events are available and retrieved; otherwise, false.
     /// </returns>
-    public unsafe bool TryGetInputs(out Span<WinInputRecord> input) {
-        GetNumberOfConsoleInputEvents(_handle, out var pendingCount);
-
-        var read = checked((int)pendingCount);
-
-        var buff = Marshal.AllocHGlobal(Marshal.SizeOf<WinInputRecord>() * read);
-
-        try {
-            if (!ReadConsoleInput(_handle, buff, pendingCount, out var eventsRead))
-                LOGGER.Error($"Failed to read stdin buffer. Exit code: {GetLastError()}");
-
-            if (eventsRead > 0) {
-                input = new Span<WinInputRecord>((void*)buff, (int)eventsRead);
-
-                return true;
-            }
-
+    public bool TryGetInputs(out Span<WinInputRecord> input) {
+        if (!GetNumberOfConsoleInputEvents(_handle, out var pendingCount) || pendingCount == 0) {
             input = [];
 
             return false;
         }
-        finally {
-            Marshal.FreeHGlobal(buff);
+
+        var read = checked((int)pendingCount);
+
+        if (_readBuffer.Length < read)
+            _readBuffer = new WinInputRecord[Math.Max(read, 64)];
+
+        uint eventsRead;
+
+        fixed (WinInputRecord* ptr = _readBuffer) {
+            if (!ReadConsoleInput(_handle, (nint)ptr, pendingCount, out eventsRead))
+                LOGGER.Error($"Failed to read stdin buffer. Exit code: {GetLastError()}");
         }
+
+        if (eventsRead > 0) {
+            input = _readBuffer.AsSpan(0, (int)eventsRead);
+
+            return true;
+        }
+
+        input = [];
+
+        return false;
     }
 
     /// <summary>
@@ -227,7 +232,7 @@ internal class WindowsInput : IDisposable {
 
         try {
             if (!ReadConsoleInput(_handle, buff, read, out var eventsRead))
-                LOGGER.Error($"Failed to read stdin buffer. Exit code: {GetLastError()}");
+                LOGGER.Error("Failed to read stdin buffer. Exit code: {GetLastError}", GetLastError());
 
             if (eventsRead > 0) {
                 input = Marshal.PtrToStructure<WinInputRecord>(buff);

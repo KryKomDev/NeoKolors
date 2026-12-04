@@ -14,7 +14,7 @@ namespace NeoKolors.Tui.Elements;
 /// </summary>
 public class ElementsMouseDispatcher {
 
-    private readonly List<HitTarget> _lastHoveredTargets = new();
+    private readonly List<HitTarget> _lastHoveredTargets = [];
     private          HitTarget?      _pressedTarget;
     private          Rect2D?         _pressedBounds;
     private          object?         _pressedElement;
@@ -31,6 +31,18 @@ public class ElementsMouseDispatcher {
     public IReadOnlyList<HitTarget> HoveredTargets => _lastHoveredTargets;
 
     /// <summary>
+    ///     Gets or sets the associated keyboard dispatcher used to track focused elements on mouse
+    ///     interactions.
+    /// </summary>
+    public ElementsKeyboardDispatcher? KeyboardDispatcher { get; set; }
+
+    /// <summary>
+    ///     Raised when hover, press, or interactive visual state transitions occur during dispatch
+    ///     or hover refresh.
+    /// </summary>
+    public event Action? VisualStateChanged;
+
+    /// <summary>
     ///     Dispatches an incoming console <see cref="MouseEventArgs" /> to the active targets in
     ///     the specified <see cref="HitMap" />.
     /// </summary>
@@ -40,7 +52,8 @@ public class ElementsMouseDispatcher {
         if (hitMap == null)
             return;
 
-        var currentHits = hitMap.HitTest(m.Position);
+        var currentHits   = hitMap.HitTest(m.Position);
+        var visualChanged = false;
 
         // 1. Process Hover Transitions (MouseEnter / MouseLeave)
         for (var i = _lastHoveredTargets.Count - 1; i >= 0; i--) {
@@ -54,7 +67,11 @@ public class ElementsMouseDispatcher {
             );
 
             if (!stillHovered) {
+                var wasFlag = prev.IsHovered?.Get() ?? false;
                 prev.IsHovered?.Set(false);
+
+                if (wasFlag || prev.OnMouseLeave != null)
+                    visualChanged = true;
 
                 var localPos = m.Position - prev.LocalOrigin;
 
@@ -85,7 +102,11 @@ public class ElementsMouseDispatcher {
                     curr.GlobalBounds.Equals(prev.GlobalBounds)
             );
 
+            var hadFlag = curr.IsHovered?.Get() ?? false;
             curr.IsHovered?.Set(true);
+
+            if (!hadFlag || !wasHovered)
+                visualChanged = true;
 
             if (!wasHovered) {
                 var localPos = m.Position - curr.LocalOrigin;
@@ -137,10 +158,18 @@ public class ElementsMouseDispatcher {
         // 3. Process Mouse Down (Press)
         if (m.IsPress) {
             if (currentHits.Count > 0) {
+                visualChanged   = true;
                 _pressedTarget  = currentHits[0];
                 _pressedBounds  = _pressedTarget.GlobalBounds;
                 _pressedElement = _pressedTarget.Element;
                 _pressedButton  = m.Button;
+
+                for (var i = 0; i < currentHits.Count; i++)
+                    if (currentHits[i].Element is IFocusableElement { CanReceiveFocus: true, IsFocusable: true } focusable) {
+                        KeyboardDispatcher?.SetFocus(focusable);
+
+                        break;
+                    }
             }
 
             foreach (var target in currentHits) {
@@ -221,8 +250,15 @@ public class ElementsMouseDispatcher {
                 var clickTargets = currentHits.Count > 0
                     ? currentHits
                     : _pressedTarget != null
-                        ? new List<HitTarget> { _pressedTarget }
+                        ? [_pressedTarget]
                         : currentHits;
+
+                for (var i = 0; i < clickTargets.Count; i++)
+                    if (clickTargets[i].Element is IFocusableElement { CanReceiveFocus: true, IsFocusable: true } focusable) {
+                        KeyboardDispatcher?.SetFocus(focusable);
+
+                        break;
+                    }
 
                 foreach (var target in clickTargets) {
                     var localPos = m.Position - target.LocalOrigin;
@@ -251,6 +287,7 @@ public class ElementsMouseDispatcher {
             _pressedBounds  = null;
             _pressedElement = null;
             _pressedButton  = MouseButton.RELEASE;
+            visualChanged   = true;
         }
 
         // 5. Process Wheel Scroll
@@ -273,9 +310,62 @@ public class ElementsMouseDispatcher {
 
                 target.OnScroll?.Invoke(scrollArgs);
 
-                if (scrollArgs.Handled)
+                if (scrollArgs.Handled) {
+                    visualChanged = true;
+
                     break;
+                }
             }
+
+        if (visualChanged)
+            VisualStateChanged?.Invoke();
+    }
+
+    /// <summary>
+    ///     Re-synchronizes <c>IsHovered</c> states against <paramref name="hitMap" /> at
+    ///     <paramref name="position" />
+    ///     after a view re-render without dispatching click or enter/leave callbacks.
+    /// </summary>
+    /// <returns><c>true</c> if any target's hover state changed.</returns>
+    public bool RefreshHover(HitMap? hitMap, Point2D position) {
+        if (hitMap == null)
+            return false;
+
+        var currentHits   = hitMap.HitTest(position);
+        var visualChanged = false;
+
+        for (var i = _lastHoveredTargets.Count - 1; i >= 0; i--) {
+            var prev = _lastHoveredTargets[i];
+
+            var stillSameTarget = currentHits.Any(
+                curr =>
+                    ReferenceEquals(curr, prev) ||
+                    (curr.Element != null && prev.Element != null && ReferenceEquals(curr.Element, prev.Element))
+            );
+
+            if (!stillSameTarget && (prev.IsHovered?.Get() ?? false)) {
+                prev.IsHovered?.Set(false);
+                visualChanged = true;
+            }
+        }
+
+        for (var i = 0; i < currentHits.Count; i++) {
+            var curr    = currentHits[i];
+            var hadFlag = curr.IsHovered?.Get() ?? false;
+
+            if (!hadFlag && curr.IsHovered.HasValue) {
+                curr.IsHovered.Value.Set(true);
+                visualChanged = true;
+            }
+        }
+
+        _lastHoveredTargets.Clear();
+        _lastHoveredTargets.AddRange(currentHits);
+
+        if (visualChanged)
+            VisualStateChanged?.Invoke();
+
+        return visualChanged;
     }
 
     /// <summary>

@@ -63,7 +63,7 @@ public class SettingsMethodGroup : IEnumerable<SettingsMethodOptionInfo> {
     /// <exception cref="SettingsExecutionException">
     ///     Thrown by indexer if an option with the specified name does not exist in this group.
     /// </exception>
-    public SettingsMethodOptionInfo[] Options => _options.ToArray();
+    public SettingsMethodOptionInfo[] Options => [.. _options];
 
     public SettingsMethodOptionInfo this[string name] {
         get {

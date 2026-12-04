@@ -58,7 +58,7 @@ public class DotnetAnsiParser : AnsiParser {
 
     public override void ReleaseRead(bool success) {
         if (!success)
-            _handleUnused.Invoke(_inputQueue.ToArray());
+            _handleUnused.Invoke([.. _inputQueue]);
 
         _inputQueue.Clear();
     }

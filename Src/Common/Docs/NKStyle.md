@@ -1,84 +1,86 @@
-# NKStyle Deep Dive
+# NKStyle & NKUnderlineStyle Deep Dive
 
 **[NKStyle](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKStyle.cs)**
 manages text and cell styling in the NeoKolors ecosystem. It packages foreground colors, background
-colors, and active text decorations (such as bold, italic, underline, or blinking) into a single
-optimized 64-bit container.
+colors, active text decorations, and custom underline styling into a compact 128-bit container.
 
 ---
 
 ## 1. Internal Bit-Packed Representation
 
-To support high-frequency terminal drawing, `NKStyle` is structured as a bit-packed layout that fits
-inside a single 64-bit unsigned integer (`ulong`). This minimizes cache misses and simplifies
-comparison operations.
+To support high-frequency terminal drawing without heap allocations, `NKStyle` is structured as an
+explicit-layout `readonly record struct` spanning two 64-bit unsigned integers (`_raw0` and `_raw1`,
+16 bytes total).
 
 ```csharp
-[StructLayout(LayoutKind.Explicit, Size = sizeof(ulong))]
-public record struct NKStyle : IFormattable, IParsable<NKStyle>
+[ProtoContract(Surrogate = typeof(NKStyleSurrogate))]
+[StructLayout(LayoutKind.Explicit, Size = sizeof(ulong) * 2)]
+public readonly record struct NKStyle : IFormattable, IParsable<NKStyle>
 ```
 
-### Bit Fields Layout
+### Explicit Field Layout
 
-The 64 bits of `_raw` are packed as follows:
-
-- **Bits 0–23**: Foreground color (`FColor`) value.
-- **Bits 24–47**: Background color (`BColor`) value.
-- **Bits 48–55**: Text style flags (`Styles`) mapped from the `TextStyles` enum.
-- **Bits 56**: Foreground Color Switch (`FCSw`) indicating whether the color is a custom RGB color
-  or a standard console color.
-- **Bits 57**: Background Color Switch (`BCSw`) indicating whether the color is custom RGB or
-  console color.
-- **Bits 58–63**: Unused/reserved.
+- **Bytes 0–3 (`_fColor`)**: Foreground `NKColor` (`FColor`).
+- **Bytes 4–7 (`_bColor`)**: Background `NKColor` (`BColor`).
+- **Byte 8 (`_styleData`)**: Active `NKTextStyles` bit flags (`Styles`).
+- **Byte 9 (`_styleInherit`)**: Inherited style mask (`InheritedStyles`).
+- **Bytes 10–13 (`_underlineStyle`)**: 32-bit `NKUnderlineStyle` (underline `NKColor`,
+  `NKUnderlineType`, and `InheritType`).
 
 ---
 
-## 2. Text Styles Flags (`TextStyles`)
+## 2. Text Styles Flags (`NKTextStyles`) & `NKUnderlineStyle`
 
 Text styles are represented by the flag enum
-**[TextStyles](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/TextStyles.cs)**,
+**[NKTextStyles](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKTextStyles.cs)**,
 which maps directly to ANSI graphic rendition escape codes:
 
 ```csharp
 [Flags]
-public enum TextStyles : byte 
+[HasFlagPrefix("Is")]
+public enum NKTextStyles : byte
 {
-    None            = 0,
-    Bold            = 1 << 0,  // ANSI 1
-    Faint           = 1 << 1,  // ANSI 2
-    Italic          = 1 << 2,  // ANSI 3
-    Underline       = 1 << 3,  // ANSI 4
-    Blink           = 1 << 4,  // ANSI 5
-    Negative        = 1 << 5,  // ANSI 7
-    Invisible       = 1 << 6,  // ANSI 8
-    Strikethrough   = 1 << 7   // ANSI 9
+    NONE          = 0,
+    BOLD          = 1 << 0,  // ANSI 1
+    FAINT         = 1 << 1,  // ANSI 2
+    ITALIC        = 1 << 2,  // ANSI 3
+    UNDERLINE     = 1 << 3,  // ANSI 4
+    BLINK         = 1 << 4,  // ANSI 5
+    NEGATIVE      = 1 << 5,  // ANSI 7
+    INVISIBLE     = 1 << 6,  // ANSI 8
+    STRIKETHROUGH = 1 << 7,  // ANSI 9
+    ALL           = BOLD | FAINT | ITALIC | UNDERLINE | BLINK | NEGATIVE | INVISIBLE | STRIKETHROUGH
 }
 ```
 
-You can toggle styles using standard bitwise operations or fluent chainable extensions:
-
-```csharp
-var boldItalic = TextStyles.Bold | TextStyles.Italic;
-```
+For styled underlines (thick, curly, dotted, dashed, and independent underline color), use
+**[NKUnderlineStyle](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKUnderlineStyle.cs)**
+with `NKUnderlineType` (`NORMAL`, `THICK`, `CURLY`, `DOTTED`, `DASHED`).
 
 ---
 
-## 3. Creating Styles
+## 3. Creating & Mutating Styles
 
-`NKStyle` instances can be initialized with default parameters, and then modified:
+`NKStyle` is immutable; create instances via its constructor and derive variants with `With*`
+helpers
+or the cascading `<<` operator:
 
 ```csharp
 using NeoKolors.Common;
 
 // 1. Create a custom style: bold red text on a dark gray background
 var customStyle = new NKStyle(
-    foreground: NKColor.FromRgb(255, 100, 100),
-    background: NKConsoleColor.DARK_GRAY,
-    effects: TextStyles.Bold
+    textColor: NKColor.FromRgb(255, 100, 100),
+    backgroundColor: NKConsoleColor.GRAY_15,
+    styles: NKTextStyles.BOLD,
+    underlineStyle: new NKUnderlineStyle(NKColor.Yellow, NKUnderlineType.CURLY)
 );
 
-// 2. Modify properties
-customStyle.Styles |= TextStyles.Italic; // Add italic effect
+// 2. Derive a new style with italic added
+var italicStyle = customStyle.WithStyles(customStyle.Styles | NKTextStyles.ITALIC);
+
+// 3. Cascade a child style over a parent style (child overrides non-inherited fields)
+var resolved = childStyle << parentStyle;
 ```
 
 ---
@@ -86,26 +88,21 @@ customStyle.Styles |= TextStyles.Italic; // Add italic effect
 ## 4. High-Performance Style Transitions
 
 When rendering strings to the console, writing raw ANSI escape sequences for every single cell is
-extremely slow. `NKStyle` solves this by computing **minimal difference transition sequences** using
-the `GetControlChars()` method.
-
-This method compares the style of a previous character cell against the target cell style and
-outputs the shortest possible ANSI string to achieve the change:
+slow. `NKStyle` computes **minimal difference transition sequences** using `NKStyle.GetEscSeq(...)`:
 
 ```csharp
 var sb = new StringBuilder();
-NKStyle currentStyle = cell.Style;
 
-// Appends only the ANSI codes that changed from previousStyle (e.g. just changing colors or toggling bold)
-NKStyle.AppendControlChars(sb, previousStyle, currentStyle);
+// Emits only the ANSI codes needed to transition from previousStyle to currentStyle
+sb.Append(NKStyle.GetEscSeq(previousStyle, currentStyle));
 ```
 
-### Transition Optimization Rules:
+### Transition Optimization Rules
 
 - If both foreground and background colors are identical to the previous cell, no color codes are
   written.
-- If text style effects are disabled (e.g., bold was active and is now inactive), a reset sequence
-  (`\e[0m`) is emitted, and other properties are re-applied.
+- If text style effects are disabled (e.g., bold was active and is now inactive), reset/negation
+  codes are emitted cleanly without redundant SGR sequences.
 - If a style is added (e.g., adding italic), only the specific addition code is written (`\e[3m`).
 
 ---

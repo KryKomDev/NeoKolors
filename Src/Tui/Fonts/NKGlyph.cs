@@ -35,7 +35,7 @@ public class NKGlyph : IGlyph {
     public NKGlyph(GlyphCell[,] glyph, int baselineOffset, AlignPoint[] alignPoints) {
         Glyph          = glyph;
         BaselineOffset = baselineOffset;
-        AlignPoints    = new AlignPointCollection(alignPoints);
+        AlignPoints    = [.. alignPoints];
     }
 
     public NKGlyph(GlyphCell[,] glyph, int baselineOffset, AlignPointCollection alignPoints) {
@@ -93,8 +93,11 @@ public class NKGlyph : IGlyph {
 
         var newBaseline = main.BaselineOffset + main.Height + mainOffset.Y - newSize.Y;
 
-        var newAlignPoints = new AlignPointCollection(main.AlignPoints);
-        newAlignPoints.AddRange(secondary.AlignPoints);
+        AlignPointCollection newAlignPoints = [
+            .. main.AlignPoints,
+            .. secondary.AlignPoints
+        ];
+
         newAlignPoints.Remove(alignPoint);
 
         return new NKGlyph(newGlyph, newBaseline, newAlignPoints);
@@ -135,8 +138,10 @@ public class NKGlyph : IGlyph {
         // Calculate the new baseline by aligning it with the main glyph's baseline
         var newBaseline = main.BaselineOffset + main.Height + mainOffset.Y - newSize.Y;
 
-        var newAlignPoints = new AlignPointCollection(main.AlignPoints);
-        newAlignPoints.AddRange(secondary.AlignPoints);
+        AlignPointCollection newAlignPoints = [
+            .. main.AlignPoints,
+            .. secondary.AlignPoints
+        ];
 
         return new NKGlyph(newGlyph, newBaseline, newAlignPoints);
     }

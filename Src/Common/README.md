@@ -23,18 +23,22 @@ advanced graphic rendering formats like Sixel.
     - [NKStyle](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKStyle.cs):
       Compresses foreground and
       background [NKColor](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKColor.cs)
-      states
-      and [TextStyles](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/TextStyles.cs)
-      formatting into a single 64-bit integer (`long`), allowing lightweight and hyper-fast style
+      states, [NKTextStyles](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKTextStyles.cs)
+      flags,
+      and [NKUnderlineStyle](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKUnderlineStyle.cs)
+      into a 128-bit explicit layout struct (`Raw0`/`Raw1`), allowing lightweight and hyper-fast
+      style
       mutations.
-    - [TextStyles](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/TextStyles.cs):
-      Flag enums supporting Bold, Italic, Underline (with
-      multiple [UnderlineType](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/UnderlineType.cs)
-      modes), Faint, Negative, and Strikethrough.
-- **AnsiString Parsing**:
+    - [NKTextStyles](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKTextStyles.cs):
+      Flag enum supporting Bold, Italic, Underline (with
+      multiple [NKUnderlineType](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKUnderlineType.cs)
+      modes via `NKUnderlineStyle`), Faint, Blink, Negative, Invisible, and Strikethrough.
+- **AnsiString & AnsiStringBuilder**:
     - [AnsiString](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/AnsiString.cs):
-      An optimized text structure that parses raw console strings, preserving text styles and color
-      codes across sub-ranges without breaking when measuring text layout boundaries.
+      An immutable text structure storing boundary-based `StyleMarker`s and parsing `{:...}` markup
+      so layout operations never split escape codes.
+    - [AnsiStringBuilder](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/AnsiStringBuilder.cs):
+      A mutable builder for composing styled `AnsiString` instances incrementally.
 - **Terminal Graphics & Utilities**:
     - [SixelConverter](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/SixelConverter.cs):
       Encodes images into Sixel format byte streams, allowing graphical visual rendering directly
@@ -57,8 +61,8 @@ using NeoKolors.Common;
 // 24-bit TrueColor RGB
 var rgbColor = NKColor.FromRgb(255, 128, 0);
 
-// Predefined 256 xterm index
-var indexedColor = NKColor.FromConsoleColor(NKConsoleColor.LightMagenta);
+// Predefined 256 xterm index (implicit conversion from NKConsoleColor)
+NKColor indexedColor = NKConsoleColor.MAGENTA;
 
 // Transparent / inherit parent style
 var inheritColor = NKColor.Inherit;
@@ -66,28 +70,28 @@ var inheritColor = NKColor.Inherit;
 
 ### 2. NKStyle
 
-Bundles formatting for maximum speed:
+Bundles formatting into a compact 128-bit struct:
 
 ```csharp
 using NeoKolors.Common;
 
 var style = new NKStyle(
-    foreground: NKColor.FromRgb(255, 255, 255),
-    background: NKColor.FromRgb(0, 0, 0),
-    styles: TextStyles.Bold | TextStyles.Underline
+    textColor: NKColor.FromRgb(255, 255, 255),
+    backgroundColor: NKColor.FromRgb(0, 0, 0),
+    styles: NKTextStyles.BOLD | NKTextStyles.UNDERLINE
 );
 ```
 
 ### 3. AnsiString
 
-Parses ANSI codes to preserve visual segments:
+Parses `{:...}` style markers and measures visible length cleanly:
 
 ```csharp
 using NeoKolors.Common;
 
-if (AnsiString.TryParse("\u001b[31mRed Text\u001b[0m", out var ansiStr))
+if (AnsiString.TryParse("{:f#red}Red Text{:f#default}", out var ansiStr))
 {
-    // Returns 8 (ignores escape codes)
-    int length = ansiStr.Length; 
+    // Returns 8 (ignores style markers)
+    int length = ansiStr.Length;
 }
 ```

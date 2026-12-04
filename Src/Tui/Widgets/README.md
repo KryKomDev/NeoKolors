@@ -40,7 +40,7 @@ alternate screen buffer.
 ### 1. Simple Status Spinner
 
 ```csharp
-using NeoKolors.Tui.Widgets.Live;
+using NeoKolors.Tui.Widgets;
 
 await NKWidgets.StatusAsync("Fetching dependencies...", async ctx => {
     await Task.Delay(1000);
@@ -53,7 +53,7 @@ await NKWidgets.StatusAsync("Fetching dependencies...", async ctx => {
 ### 2. Progress Bar
 
 ```csharp
-using NeoKolors.Tui.Widgets.Live;
+using NeoKolors.Tui.Widgets;
 
 await NKWidgets.ProgressAsync("Downloading runtime assets...", async ctx => {
     for (int i = 0; i <= 100; i += 5) {
@@ -71,8 +71,7 @@ Render any declarative element tree inline in the console stream:
 using NeoKolors.Common;
 using NeoKolors.Tui.Core;
 using NeoKolors.Tui.Elements;
-using NeoKolors.Tui.Widgets.Elements;
-using NeoKolors.Tui.Widgets.Live;
+using NeoKolors.Tui.Widgets;
 
 var progress = new Signal<double>(0.0);
 var status = new Signal<string>("Starting engine...");
@@ -96,7 +95,7 @@ var root = new Border(
             }
         }
     ),
-    style: NKBorderStyle.GetRounded()
+    style: NKBorderStyle.GetNormal()
 );
 
 await NKWidgets.LiveAsync(root, async ctx => {

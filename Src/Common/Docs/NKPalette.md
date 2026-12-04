@@ -53,23 +53,30 @@ var urlPalette = new NKPalette("1e1e1e-2d2d2d-f0f0f0-b4b4b4-00b4ff");
 
 ---
 
-## 3. Cosine-Based Visual Palette Generation
+## 3. Procedural Palette Generation (`PaletteGenerator` & `NKPalette`)
 
-To construct visually pleasing color gradients automatically, `NKPalette` includes a seed-based
-procedural generator that uses Cosine-based color waves:
-
-$$\text{Color} (x) = A + B \times \cos (2\pi \times (C \times x + D))$$
-
-Where $A, B, C,$ and $D$ are 3D vector parameters representing channel weights, scale, frequency,
-and phase offsets:
+To construct visually pleasing color schemes automatically, use
+**[PaletteGenerator](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/PaletteGenerator.cs)**
+or `NKPalette.GeneratePalette(...)`:
 
 ```csharp
-// Generate a harmonious 10-color scheme using a random seed
-NKPalette procedualTheme = NKPalette.GeneratePalette(seed: 42, colorCount: 8);
-```
+using NeoKolors.Common;
 
-This mathematical approach guarantees that colors in the generated palette blend together
-harmoniously without producing harsh, clashing tones.
+// Generate via PaletteGenerator with color harmony rules
+var generated = PaletteGenerator.Generate(new PaletteGenerator.PaletteGeneratorOptions(
+    type: PaletteGenerator.PaletteType.SPLIT_COMPLEMENTARY,
+    count: 6,
+    seed: 42,
+    baseColor: NKColor.FromRgb(84, 0, 255)
+));
+
+// Supported PaletteType values:
+// RANDOM, MONOCHROMATIC, SHADES, ANALOGOUS, COMPLEMENTARY,
+// SPLIT_COMPLEMENTARY, COMPOUND, TRIANGLE, SQUARE, SINUSOIDAL
+
+// Or use cosine-based procedural generation directly on NKPalette
+NKPalette cosinePalette = NKPalette.GeneratePalette(seed: 42, colorCount: 8);
+```
 
 ---
 
@@ -77,19 +84,28 @@ harmoniously without producing harsh, clashing tones.
 
 The static class
 **[NKPalettes](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Common/NKPalettes.cs)**
-contains pre-configured theme options ready to use:
+contains 16 pre-configured palettes:
 
-* **`Nord`**: Cool, ice-blue Scandinavian-inspired palette.
-* **`OneDark`**: Standard modern IDE dark theme.
-* **`Dracula`**: Vibrant gothic purple-accented layout.
-* **`Catppuccin`**: Soft pastel-themed palette.
-* **`Gruvbox`**: Retro warm-toned pastel palette.
+`VermilionGreen`, `VibrantRainbow`, `Green`, `GreenExtended`, `PinkishHeaven`, `BrownBlue`,
+`BlueOrange`, `Purple`, `BlueGray`, `PaleBlue`, `BrownPink`, `Gymlit`, `GrayRed`, `MonoBlue`,
+`OldSchool`, and `OldSchoolExtended`.
 
 ### Usage Example
 
 ```csharp
 using NeoKolors.Common;
 
-NKPalette theme = NKPalettes.Nord;
+NKPalette theme = NKPalettes.VibrantRainbow;
 Console.WriteLine($"Accent Color: {theme.Accent}");
+
+// Preview all built-in palettes in the terminal
+NKPalettes.PrintAll();
 ```
+
+---
+
+## 5. Resolving Palette Colors (`NKPaletteResolver`)
+
+`NKPaletteResolver` resolves 256-color `NKConsoleColor` indices to RGB components and allows
+customizing the active palette mapping at runtime via `SetColor`, `SetColors`, `GetRgb`, and
+`ResetToDefaults`.

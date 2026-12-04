@@ -270,4 +270,41 @@ public class TableAlignmentTests {
             Assert.Equal('X', canvas.Data[5, 1].Char);
         }
     }
+
+    [Fact]
+    public void Table_StickyHeader_StaysPinnedAtTopWhenScrolledInsideScrollViewer() {
+        var data = new List2D<IElement>(1, 10);
+        data.Resize(1, 10);
+
+        for (var i = 0; i < 10; i++)
+            data[0, i] = new Text(new AnsiString($"Row{i}"));
+
+        var table = new Table(data) {
+            Headers      = new IElement[] { new Text(new AnsiString("HDR")) },
+            Style        = NKTableStyle.Borderless,
+            StickyHeader = true,
+            CellPadding  = Spacing.Zero
+        };
+
+        var scrollViewer = new ScrollViewer(
+            table,
+            scrollY: 4,
+            verticalScrollBarVisibility: ScrollBarVisibility.DISABLED
+        );
+
+        using var canvas = new NKCharCanvas(12, 5);
+        var       rc     = new RenderContext(canvas);
+        scrollViewer.Render(rc, new Size2D(12, 5));
+
+        // Top viewport row (y=0) shows pinned header "HDR"
+        Assert.Equal('H', canvas.Data[0, 0].Char);
+        Assert.Equal('D', canvas.Data[1, 0].Char);
+        Assert.Equal('R', canvas.Data[2, 0].Char);
+
+        // Immediately below sticky header (y=1) shows Row4 (skipped Row0..Row3 beneath header)
+        Assert.Equal('R', canvas.Data[0, 1].Char);
+        Assert.Equal('o', canvas.Data[1, 1].Char);
+        Assert.Equal('w', canvas.Data[2, 1].Char);
+        Assert.Equal('4', canvas.Data[3, 1].Char);
+    }
 }

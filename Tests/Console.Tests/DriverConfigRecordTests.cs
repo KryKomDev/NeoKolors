@@ -18,11 +18,11 @@ public class DriverConfigRecordTests {
         Assert.True(config.ReportResize);
         Assert.False(config.BracketedPaste);
         Assert.Equal(ReportedMouseEvents.NONE, config.MouseReportLevel);
-        Assert.Equal(MouseReportProtocol.SGR, config.MouseReportProtocol);
+        Assert.Equal(MouseReportProtocol.SGR,  config.MouseReportProtocol);
         Assert.True(config.CtrlCForceQuits);
-        Assert.Equal(TimeSpan.FromMilliseconds(10), config.RefreshInterval);
+        Assert.Equal(TimeSpan.FromMilliseconds(10),  config.RefreshInterval);
         Assert.Equal(TimeSpan.FromMilliseconds(100), config.VTRequestTimeout);
-        Assert.Equal(1, config.VTRequestMaxRetries);
+        Assert.Equal(1,                              config.VTRequestMaxRetries);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class DriverConfigRecordTests {
 
         Assert.NotEqual(c1, c3);
         Assert.True(c1 != c3);
-        Assert.Equal(ReportedMouseEvents.NONE, c3.MouseReportLevel);
+        Assert.Equal(ReportedMouseEvents.NONE,       c3.MouseReportLevel);
         Assert.Equal(TimeSpan.FromMilliseconds(300), c3.VTRequestTimeout);
     }
 
@@ -98,7 +98,7 @@ public class DriverConfigRecordTests {
 
         Assert.IsType<WinInputDriverConfig>(updated);
         Assert.Equal(TimeSpan.FromMilliseconds(500), updated.VTRequestTimeout);
-        Assert.Equal(ReportedMouseEvents.ALL, updated.MouseReportLevel);
+        Assert.Equal(ReportedMouseEvents.ALL,        updated.MouseReportLevel);
     }
 
     [Fact]
@@ -108,12 +108,14 @@ public class DriverConfigRecordTests {
         NKConsole.InputDriver = testDriver;
 
         try {
-            NKConsole.ConfigureInput(c => c with {
-                MouseReportLevel = ReportedMouseEvents.RELEASE,
-                VTRequestTimeout = TimeSpan.FromMilliseconds(222)
-            });
+            NKConsole.ConfigureInput(
+                c => c with {
+                    MouseReportLevel = ReportedMouseEvents.RELEASE,
+                    VTRequestTimeout = TimeSpan.FromMilliseconds(222)
+                }
+            );
 
-            Assert.Equal(ReportedMouseEvents.RELEASE, NKConsole.InputDriver.Config.MouseReportLevel);
+            Assert.Equal(ReportedMouseEvents.RELEASE,    NKConsole.InputDriver.Config.MouseReportLevel);
             Assert.Equal(TimeSpan.FromMilliseconds(222), NKConsole.InputDriver.Config.VTRequestTimeout);
             Assert.IsType<DotnetInputDriverConfig>(NKConsole.InputDriver.Config);
         }
@@ -129,10 +131,12 @@ public class DriverConfigRecordTests {
         NKConsole.InputDriver = testDriver;
 
         try {
-            NKConsole.ConfigureInput<DotnetInputDriverConfig>(c => c with {
-                MouseReportProtocol = MouseReportProtocol.SGR_PIXELS,
-                BracketedPaste = true
-            });
+            NKConsole.ConfigureInput<DotnetInputDriverConfig>(
+                c => c with {
+                    MouseReportProtocol = MouseReportProtocol.SGR_PIXELS,
+                    BracketedPaste = true
+                }
+            );
 
             var config = (DotnetInputDriverConfig)NKConsole.InputDriver.Config;
             Assert.Equal(MouseReportProtocol.SGR_PIXELS, config.MouseReportProtocol);

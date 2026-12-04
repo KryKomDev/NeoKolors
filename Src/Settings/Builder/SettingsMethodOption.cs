@@ -86,6 +86,6 @@ public class SettingsMethodOption {
     /// </value>
     public ArgumentInfo[] Arguments {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _arguments.ToArray();
+        get => [.. _arguments];
     }
 }

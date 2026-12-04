@@ -5,7 +5,6 @@
 
 using NeoKolors.Common;
 using NeoKolors.Console.Ansi;
-using NeoKolors.Console.Exceptions;
 
 namespace NeoKolors.Console.Tests;
 
@@ -14,7 +13,7 @@ public class VTQueryTimeoutTests : IDisposable {
 
     private class NullOutputDriver : IOutputDriver {
         public void Write(ReadOnlySpan<char> value) { }
-        public void Write(string value)             { }
+        public void Write(string             value) { }
         public void Clear()                         { }
         public void Dispose()                       { }
     }
@@ -36,7 +35,7 @@ public class VTQueryTimeoutTests : IDisposable {
         var timeout = TimeSpan.FromMilliseconds(250);
         var ex      = new VTQueryTimeoutException(in query, timeout);
 
-        Assert.Equal(query, ex.Query);
+        Assert.Equal(query,   ex.Query);
         Assert.Equal(timeout, ex.Timeout);
         Assert.Contains("250ms", ex.Message);
         Assert.IsAssignableFrom<TimeoutException>(ex);
@@ -49,7 +48,7 @@ public class VTQueryTimeoutTests : IDisposable {
         var ex2   = new VTQueryTimeoutException("Custom with inner", inner);
 
         Assert.Equal("Custom timeout message", ex1.Message);
-        Assert.Equal("Custom with inner", ex2.Message);
+        Assert.Equal("Custom with inner",      ex2.Message);
         Assert.Same(inner, ex2.InnerException);
     }
 
@@ -75,9 +74,9 @@ public class VTQueryTimeoutTests : IDisposable {
         Assert.True(fgReq.Matches(fgReq));
         Assert.False(fgReq.Matches(bgReq));
 
-        var singleReq   = VTQuery.RequestRedefineColor(1);
-        var response1   = VTQuery.RedefineColor(1, NKColor.FromRgb(255, 0, 0));
-        var response2   = VTQuery.RedefineColor(2, NKColor.FromRgb(0, 255, 0));
+        var singleReq = VTQuery.RequestRedefineColor(1);
+        var response1 = VTQuery.RedefineColor(1, NKColor.FromRgb(255, 0,   0));
+        var response2 = VTQuery.RedefineColor(2, NKColor.FromRgb(0,   255, 0));
 
         Assert.True(singleReq.Matches(response1));
         Assert.False(singleReq.Matches(response2));
@@ -89,15 +88,19 @@ public class VTQueryTimeoutTests : IDisposable {
         var response3 = VTQuery.RedefineColor(3, NKColor.FromRgb(0, 0, 255));
         Assert.False(batchReq.Matches(response3));
 
-        var multiResponseMatch = VTQuery.RedefineColors(new Dictionary<int, NKColor> {
-            [1] = NKColor.FromRgb(255, 0, 0),
-            [5] = NKColor.FromRgb(0, 0, 255)
-        });
-        
-        var multiResponseNoMatch = VTQuery.RedefineColors(new Dictionary<int, NKColor> {
-            [4] = NKColor.FromRgb(255, 255, 0),
-            [5] = NKColor.FromRgb(0, 0, 255)
-        });
+        var multiResponseMatch = VTQuery.RedefineColors(
+            new Dictionary<int, NKColor> {
+                [1] = NKColor.FromRgb(255, 0, 0),
+                [5] = NKColor.FromRgb(0,   0, 255)
+            }
+        );
+
+        var multiResponseNoMatch = VTQuery.RedefineColors(
+            new Dictionary<int, NKColor> {
+                [4] = NKColor.FromRgb(255, 255, 0),
+                [5] = NKColor.FromRgb(0,   0,   255)
+            }
+        );
 
         Assert.True(batchReq.Matches(multiResponseMatch));
         Assert.False(batchReq.Matches(multiResponseNoMatch));
@@ -110,10 +113,10 @@ public class VTQueryTimeoutTests : IDisposable {
         var q3 = VTQuery.RequestRedefineColors(0, 1, 3);
         var q4 = VTQuery.RequestRedefineColor(0);
 
-        Assert.True(q1 == q2);
+        Assert.True(q1  == q2);
         Assert.False(q1 != q2);
         Assert.False(q1 == q3);
-        Assert.True(q1 != q3);
+        Assert.True(q1  != q3);
         Assert.True(q1.Equals(q2));
         Assert.False(q1.Equals(q3));
         Assert.False(q1.Equals(q4));
@@ -141,22 +144,24 @@ public class VTQueryTimeoutTests : IDisposable {
     public void InputDriverConfig_VTRequestTimeout_HasCorrectDefaults() {
         var config = new DotnetInputDriverConfig();
         Assert.Equal(TimeSpan.FromMilliseconds(100), config.VTRequestTimeout);
-        Assert.Equal(1, config.VTRequestMaxRetries);
+        Assert.Equal(1,                              config.VTRequestMaxRetries);
 
         var customConfig = new DotnetInputDriverConfig(vtRequestTimeout: TimeSpan.FromMilliseconds(250), vtRequestMaxRetries: 3);
         Assert.Equal(TimeSpan.FromMilliseconds(250), customConfig.VTRequestTimeout);
-        Assert.Equal(3, customConfig.VTRequestMaxRetries);
+        Assert.Equal(3,                              customConfig.VTRequestMaxRetries);
     }
 
     [Fact]
     public void DirectMode_TryReadUntil_ReturnsFalseOnTimeout() {
         var sw = System.Diagnostics.Stopwatch.StartNew();
+
         var success = NKConsole.TryReadUntil(
             out var result,
             out var last,
             TimeSpan.FromMilliseconds(30),
             true,
-            '\a', '\\'
+            '\a',
+            '\\'
         );
 
         Assert.False(success);
@@ -167,21 +172,24 @@ public class VTQueryTimeoutTests : IDisposable {
 
     [Fact]
     public void DirectMode_ReadUntil_ThrowsVTQueryTimeoutException() {
-        var ex = Assert.Throws<VTQueryTimeoutException>(() =>
-            NKConsole.ReadUntil(out _, TimeSpan.FromMilliseconds(30), true, '\a')
+        var ex = Assert.Throws<VTQueryTimeoutException>(
+            () =>
+                NKConsole.ReadUntil(out _, TimeSpan.FromMilliseconds(30), true, '\a')
         );
+
         Assert.Contains("Timed out after 30ms", ex.Message);
     }
 
     [Fact]
     public async Task NKConsole_GetColorAsync_ThrowsVTQueryTimeoutException() {
-        var ex = await Assert.ThrowsAsync<VTQueryTimeoutException>(async () =>
-            await NKConsole.GetColorAsync(NKConsoleColor.RED, TimeSpan.FromMilliseconds(30))
+        var ex = await Assert.ThrowsAsync<VTQueryTimeoutException>(
+            async () =>
+                await NKConsole.GetColorAsync(NKConsoleColor.RED, TimeSpan.FromMilliseconds(30))
         );
 
-        Assert.Equal(VTQueryType.OSC, ex.Query.Type);
+        Assert.Equal(VTQueryType.OSC,                    ex.Query.Type);
         Assert.Equal(EscapeCodes.OscMode.REDEFINE_COLOR, ex.Query.OscMode);
-        Assert.Equal(TimeSpan.FromMilliseconds(30), ex.Timeout);
+        Assert.Equal(TimeSpan.FromMilliseconds(30),      ex.Timeout);
     }
 
     [Fact]
@@ -203,8 +211,9 @@ public class VTQueryTimeoutTests : IDisposable {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await NKConsole.GetColorAsync(NKConsoleColor.RED, TimeSpan.FromSeconds(5), cts.Token)
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () =>
+                await NKConsole.GetColorAsync(NKConsoleColor.RED, TimeSpan.FromSeconds(5), cts.Token)
         );
     }
 }

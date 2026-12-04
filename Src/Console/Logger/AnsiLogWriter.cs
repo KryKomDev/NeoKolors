@@ -1,6 +1,7 @@
 // NeoKolors
 // Copyright (c) krystof 2026
 
+using System.Globalization;
 using NeoKolors.Common;
 using static NeoKolors.Console.NKLogLevel;
 
@@ -70,7 +71,7 @@ public class AnsiLogWriter : ILogWriter {
         return sb.ToAnsiString().AddStyle(GetStyle(record.Level));
     }
 
-    private string GetTimestamp(NKLogRecord record) => record.Timestamp.ToString(Config.TimeFormat);
+    private string GetTimestamp(NKLogRecord record) => record.Timestamp.ToString(Config.TimeFormat, CultureInfo.CurrentCulture);
 
     private static AnsiString GetLevel(NKLogRecord record) {
         return record.Level switch {
@@ -89,7 +90,10 @@ public class AnsiLogWriter : ILogWriter {
     private static AnsiString GetSource(NKLogRecord record) {
         if (record is { Source: not null, EventId: not null }) {
             var eventId = record.EventId.Value;
-            var idStr   = !string.IsNullOrEmpty(eventId.Name) ? $"{eventId.Id}:{eventId.Name}" : eventId.Id.ToString();
+
+            var idStr = !string.IsNullOrEmpty(eventId.Name)
+                ? $"{eventId.Id}:{eventId.Name}"
+                : eventId.Id.ToString();
 
             return $"{record.Source}:{idStr}".ToAnsiString();
         }

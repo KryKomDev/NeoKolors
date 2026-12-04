@@ -16,9 +16,9 @@ public class XmlFontConfig {
     public string Name {
         get => _name;
         set =>
-            _name = !string.IsNullOrEmpty(value) && Regex.IsMatch(value, @"(\w|\.|_|-|)+")
+            _name = !string.IsNullOrWhiteSpace(value) && Regex.IsMatch(value, @"(\w|\.|_|-|)+")
                 ? value
-                : throw new IOp();
+                : throw FontSerializerException.InvalidFontName(value ?? string.Empty);
     }
 
     public bool    Ligatures   { get; set; }
@@ -39,6 +39,6 @@ public class XmlFontConfig {
     public XmlFontConfig() {
         _name       = null!;
         FontSpacing = null!;
-        Defaults    = null!;
+        Defaults    = new XmlDefaultFontConfig();
     }
 }

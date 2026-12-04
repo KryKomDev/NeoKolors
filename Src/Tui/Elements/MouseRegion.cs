@@ -11,7 +11,7 @@ namespace NeoKolors.Tui.Elements;
 ///     region
 ///     for mouse interactions (clicks, hover states, scroll, and cursor movements).
 /// </summary>
-public class MouseRegion : IElement {
+public class MouseRegion : IElementContainer {
 
     /// <summary>
     ///     Gets the wrapped child element.
@@ -106,5 +106,10 @@ public class MouseRegion : IElement {
         );
 
         Child.Render(context, parent);
+    }
+
+    public IEnumerable<IElement> GetChildren() {
+        if (Child != null)
+            yield return Child;
     }
 }

@@ -7,7 +7,7 @@ using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class ListItem : IElement {
+public class ListItem : IElementContainer {
     public required Bindable<IElement>    Element    { get; init; }
     public          Bindable<AnsiString?> Point      { get; init; } = default;
     public          Bindable<NKStyle?>    PointStyle { get; init; } = default;
@@ -34,5 +34,12 @@ public class ListItem : IElement {
 
     public void Render(RenderContext context, Size2D parent) {
         Element.AsT?.Render(context, parent);
+    }
+
+    public IEnumerable<IElement> GetChildren() {
+        var el = Element.AsT;
+
+        if (el != null)
+            yield return el;
     }
 }

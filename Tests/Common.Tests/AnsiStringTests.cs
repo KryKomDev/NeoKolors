@@ -40,8 +40,9 @@ public class AnsiStringTests {
     public void Constructor_StringAndStyle_DefaultStyle_CreatesNoMarkers() {
         var ansi = new AnsiString("Hello", NKStyle.Default);
         Assert.Equal("Hello", ansi.Plain);
-        Assert.Empty(ansi.Styles);
-        Assert.Equal("Hello", ansi.ToString());
+        Assert.Single(ansi.Styles);
+        Assert.Equal(AnsiString.StyleMarker.Default.Style, ansi.Styles[0].Style);
+        Assert.Equal("Hello",                              ansi.ToString());
     }
 
     [Fact]
@@ -50,7 +51,7 @@ public class AnsiStringTests {
         var ansi  = new AnsiString("Hello", style);
 
         Assert.Single(ansi.Styles);
-        Assert.Equal(NKColor.Default, ansi.Styles[0].Style.FColor);
+        Assert.Equal(NKColor.Inherit, ansi.Styles[0].Style.FColor);
         Assert.True(ansi.Styles[0].Style.Styles.HasFlag(BOLD));
     }
 
@@ -271,6 +272,73 @@ public class AnsiStringTests {
     }
 
     [Fact]
+    public void Chop_PreservesInheritedBackgroundColor() {
+        var style = new NKStyle(RED, NKColor.Inherit);
+        var ansi  = new AnsiString("Hello World", style);
+
+        Assert.True(ansi.GetStyleAt(0).IsBColorInherit);
+
+        var lines = ansi.Chop(5);
+
+        Assert.Equal(2,       lines.Length);
+        Assert.Equal("Hello", lines[0].Plain);
+        Assert.Equal("World", lines[1].Plain);
+
+        Assert.True(lines[0].GetStyleAt(0).IsBColorInherit);
+        Assert.Equal(NKColor.Inherit, lines[0].GetStyleAt(0).BColor);
+
+        Assert.True(lines[1].GetStyleAt(0).IsBColorInherit);
+        Assert.Equal(NKColor.Inherit, lines[1].GetStyleAt(0).BColor);
+    }
+
+    [Fact]
+    public void Chop_OnlyInheritedBackgroundColor_Preserved() {
+        var style = new NKStyle(backgroundColor: NKColor.Inherit);
+        var ansi  = new AnsiString("Hello World", style);
+
+        Assert.True(ansi.GetStyleAt(0).IsBColorInherit);
+
+        var lines = ansi.Chop(5);
+
+        Assert.Equal(2, lines.Length);
+        Assert.True(lines[0].GetStyleAt(0).IsBColorInherit);
+        Assert.Equal(NKColor.Inherit, lines[0].GetStyleAt(0).BColor);
+
+        Assert.True(lines[1].GetStyleAt(0).IsBColorInherit);
+        Assert.Equal(NKColor.Inherit, lines[1].GetStyleAt(0).BColor);
+    }
+
+    [Fact]
+    public void Chop_InheritedBackgroundColor_WithNewlines_Preserved() {
+        var style = new NKStyle(GREEN, NKColor.Inherit);
+        var ansi  = new AnsiString("Line1\nLine2", style);
+
+        var lines = ansi.Chop(50);
+
+        Assert.Equal(2, lines.Length);
+        Assert.True(lines[0].GetStyleAt(0).IsBColorInherit);
+        Assert.Equal(NKColor.Inherit, lines[0].GetStyleAt(0).BColor);
+
+        Assert.True(lines[1].GetStyleAt(0).IsBColorInherit);
+        Assert.Equal(NKColor.Inherit, lines[1].GetStyleAt(0).BColor);
+    }
+
+    [Fact]
+    public void Chop_InheritedBackgroundColor_NoSpaces_Preserved() {
+        var style = new NKStyle(BLUE, NKColor.Inherit);
+        var ansi  = new AnsiString("1234567890", style);
+
+        var lines = ansi.Chop(3);
+
+        Assert.Equal(4, lines.Length);
+
+        foreach (var line in lines) {
+            Assert.True(line.GetStyleAt(0).IsBColorInherit);
+            Assert.Equal(NKColor.Inherit, line.GetStyleAt(0).BColor);
+        }
+    }
+
+    [Fact]
     public void Chop_HandlesNewlines() {
         const string text  = "Line1\nLine2";
         var          ansi  = new AnsiString(text);
@@ -287,10 +355,7 @@ public class AnsiStringTests {
         var style = new NKStyle(RED);
         var ansi  = new AnsiString(text, style);
 
-        var list = new List<AnsiChar>();
-
-        foreach (var c in ansi)
-            list.Add(c);
+        List<AnsiChar> list = [.. ansi];
 
         Assert.Equal(2,     list.Count);
         Assert.Equal('A',   list[0].Char);
@@ -653,5 +718,36 @@ public class AnsiStringTests {
         // NKColor setting
         var colored = ansi + YELLOW;
         Assert.Equal(YELLOW, colored.GetStyleAt(0).FColor.AsPalette);
+    }
+
+    [Fact]
+    public void Link_WrapsOutputWithOsc8EscapeSequence_AndPreservesAcrossOperations() {
+        const string url  = "https://github.com/KryKomDev/NeoKolors";
+        var          link = AnsiString.Link("NeoKolors", url);
+
+        Assert.Equal(url,         link.LinkUrl);
+        Assert.Equal("NeoKolors", link.Plain);
+
+        var rendered = link.ToString();
+        Assert.Equal($"\e]8;;{url}\e\\NeoKolors\e]8;;\e\\", rendered);
+
+        // Style and substring operations preserve LinkUrl
+        var styled = link.AddStyles(BOLD);
+        Assert.Equal(url, styled.LinkUrl);
+        Assert.Contains($"\e]8;;{url}\e\\", styled.ToString());
+        Assert.EndsWith("\e]8;;\e\\", styled.ToString());
+
+        var sub = link.Substring(0, 3);
+        Assert.Equal(url,                             sub.LinkUrl);
+        Assert.Equal($"\e]8;;{url}\e\\Neo\e]8;;\e\\", sub.ToString());
+
+        // StringEffects.AddLink works for both string and AnsiString
+        Assert.Equal($"\e]8;;{url}\e\\Click\e]8;;\e\\", "Click".AddLink(url));
+        var viaExtension = new AnsiString("Click").AddLink(url);
+        Assert.Equal(url, viaExtension.LinkUrl);
+
+        // Equality takes LinkUrl into account
+        var linkOtherUrl = AnsiString.Link("NeoKolors", "https://example.com");
+        Assert.NotEqual(link, linkOtherUrl);
     }
 }

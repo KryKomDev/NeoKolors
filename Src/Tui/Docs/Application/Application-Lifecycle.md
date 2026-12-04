@@ -24,7 +24,7 @@ flowchart TD
 
     subgraph Loop ["Loop Strategy (e.g. ThrottledAppLoopStrategy)"]
         ActiveFps[Active FPS: 60]
-        BgFps[Background FPS: 10]
+        BgFps[Background FPS: 5]
         DirtyCheck[Render Only When Dirty]
     end
 
@@ -83,7 +83,7 @@ host.Start();
   that a frame redraw is required.
 - **Hit Testing**: Binds an interactive `HitMap` so child elements can register their spatial bounds
   during rendering.
-- **Lifecycle Hooks**: Emits `BeforeRender`, `Render`, and `AfterRender` events.
+- **Lifecycle Hooks**: Emits `BeforeRender`, `Invalidated`, and `AfterRender` events.
 
 ```csharp
 var view = new NKAppView(rootElement, screen, hitMap);
@@ -101,8 +101,9 @@ counterSignal.Changed += () => {
 
 ### 4.1 Throttled Loop Strategy (`ThrottledAppLoopStrategy`)
 
-Maintains a target framerate (e.g. 60 FPS) when the terminal window has focus, and automatically
-throttles down (e.g. 10 FPS) when the terminal window loses focus.
+Maintains a target framerate (default `60` FPS) when the terminal window has focus, and
+automatically
+throttles down (default `5` FPS) when the terminal window loses focus.
 
 - **Wakeup Signal**: Calling `loopStrategy.SignalWakeup()` instantly unblocks the thread from
   sleeping when mouse clicks, keystrokes, or background tasks complete.
@@ -110,13 +111,11 @@ throttles down (e.g. 10 FPS) when the terminal window loses focus.
 ```csharp
 var loopStrategy = new ThrottledAppLoopStrategy {
     ActiveFps = 60,
-    BackgroundFps = 10,
+    BackgroundFps = 5,
     RenderOnlyWhenDirty = true
 };
 
-while (host.State != LifecycleState.STOPPED) {
-    loopStrategy.Tick(host, view);
-}
+loopStrategy.Run(host, view);
 ```
 
 ### 4.2 Lazy Loop Strategy (`LazyAppLoopStrategy`)

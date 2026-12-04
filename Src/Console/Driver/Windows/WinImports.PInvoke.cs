@@ -50,7 +50,8 @@ internal static partial class WinImports {
     private static extern bool SetStdHandle(int nStdHandle, nint hHandle);
     #endif
 
-    /// <seealso href="https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-peeknamedpipe" />
+    /// <seealso
+    ///     href="https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-peeknamedpipe" />
     #if NK_LIBIMPORT
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

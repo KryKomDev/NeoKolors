@@ -6,7 +6,7 @@ using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class GridCell : IElement {
+public class GridCell : IElementContainer {
     public required Bindable<IElement> Element    { get; init; }
     public          int                Row        { get; init; } = 0;
     public          int                Column     { get; init; } = 0;
@@ -41,5 +41,12 @@ public class GridCell : IElement {
 
     public void Render(RenderContext context, Size2D parent) {
         Element.AsT?.Render(context, parent);
+    }
+
+    public IEnumerable<IElement> GetChildren() {
+        var el = Element.AsT;
+
+        if (el != null)
+            yield return el;
     }
 }

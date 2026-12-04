@@ -326,7 +326,7 @@ public static partial class ExceptionFormatter {
         if (lastStart < content.Length)
             list.Add(content[lastStart..]);
 
-        return list.ToArray();
+        return [.. list];
     }
 
     private static void AppendSourceSnippet(AnsiStringBuilder sb, string sourceFilePath, string displayPath, int targetLineNumber, ExceptionFormat format, string indent) {

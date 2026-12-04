@@ -14,15 +14,16 @@ design, compile, and embed your own custom TUI fonts.
 
 ### Installing the Tool
 
-First, ensure you have the .NET SDK installed. Build and install the global tool by packing it from
+First, ensure you have the .NET SDK installed. Install from NuGet or pack and install locally from
 the repository root:
 
 ```bash
-# 1. Package the tool
-dotnet pack Tools/NKFontTool/NKFontTool.csproj -c Release
+# Install globally from NuGet
+dotnet tool install --global NeoKolors.Tools.NKFont
 
-# 2. Install globally
-dotnet tool install --global --add-source Tools/NKFontTool/bin/Release NKFontTool
+# Or build and install from local source:
+dotnet pack Tools/NKFont/NeoKolors.Tools.NKFont.csproj -c Release
+dotnet tool install --global --add-source Tools/NKFont/bin/Release NeoKolors.Tools.NKFont
 ```
 
 Verify your installation:
@@ -35,10 +36,10 @@ nkfont list
 
 ## 2. Scaffolding a New Font
 
-Use the `create` command to scaffold the directory structure for a new font:
+Use the `new` command to scaffold the directory structure for a new XML V3 font:
 
 ```bash
-nkfont create ./MyCustomFont "MyFont" -a
+nkfont new ./MyCustomFont "MyFont" -a
 ```
 
 This command will output:
@@ -153,24 +154,31 @@ To use the custom font in your C# TUI applications, include it as an **Embedded 
 </ItemGroup>
 ```
 
-Then, register it in your application setup:
+Then, deserialize and register it in your application setup:
 
 ```csharp
+using NeoKolors.Tui.Elements;
 using NeoKolors.Tui.Fonts;
+using NeoKolors.Tui.Fonts.Assets;
 
-// Register the compiled font stream
-using (var stream = typeof(Program).Assembly.GetManifestResourceStream("MyApp.MyFont.nkf"))
-{
-    FontAtlas.Register(stream);
-}
+// Optionally register all built-in assets (Bytesized, Future, Dummy, Standard, Slant, Shadow, Block)
+AssetsProvider.RegisterFonts();
+
+// Load and register your compiled custom font stream
+using var stream = typeof(Program).Assembly.GetManifestResourceStream("MyApp.MyFont.nkf")!;
+NKFont myFont = NKFontSerializer.DeserializeBinary(stream)!;
+FontAtlas.Add("MyFont", myFont);
 ```
 
-Now, apply it to a `TextBlock` element:
+Now, apply it to a `Text` element (or render directly on an `ICharDrawer` via `DrawText`):
 
 ```csharp
-var textBlock = new TextBlock
-{
-    Font = "MyFont",
+var banner = new Text {
+    Font = myFont,
     Content = "HELLO TUI"
 };
 ```
+
+You can also load FIGlet `.flf` fonts at runtime with
+`NKFontSerializer.DeserializeFiglet("slant.flf")`, or use built-in fonts directly via
+`AssetsProvider.Bytesized`, `AssetsProvider.Future`, or `AssetsProvider.Slant`.

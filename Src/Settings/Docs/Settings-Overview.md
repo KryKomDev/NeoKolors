@@ -1,112 +1,124 @@
 # NeoKolors Settings Overview
 
-The `NeoKolors.Settings` package is a typed configuration building and parsing system. It allows
-developers to define command-line or interactive configuration structures, validate inputs, group
-mutual options, and construct final application/service settings objects.
+`NeoKolors.Settings` is a typed configuration building and parsing system. It allows developers to
+define hierarchical configuration schemas, validate inputs, model mutually exclusive option groups,
+export XML Schemas (XSD), and construct strongly typed result objects.
 
 ---
 
 ## 1. Architectural Model
 
-The settings schema is represented as a tree of nodes and arguments:
-
 ```mermaid
 graph TD
-    Builder[SettingsBuilder] --> Node[SettingsNode]
-    Node --> Arg[Arguments / IArgument]
-    Node --> Group[SettingsGroup]
-    Group --> Option1[SettingsGroupOption 1]
-    Group --> Option2[SettingsGroupOption 2]
-    Option1 --> OptionArg[Nested Arguments]
+    Builder["SettingsBuilder&lt;TResult&gt;"] --> Nodes["SettingsNodeCollection&lt;TResult&gt;"]
+    Nodes --> Node["SettingsNode&lt;TResult&gt;"]
+    Node --> Arg["Arguments / IArgument"]
+    Node --> Group["SettingsMethodGroup"]
+    Group --> Option1["SettingsMethodOption 1"]
+    Group --> Option2["SettingsMethodOption 2"]
+    Option1 --> OptionArg["Option Arguments"]
 ```
 
 ### 1.1 Core Components
 
-*
-**[SettingsBuilder\<T\>](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Builder/ISettingsBuilder.cs)**:
-The main entry point to parse, validate, and retrieve the constructed instance of type `T`.
-*
-**[SettingsNode\<T\>](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Builder/SettingsNode.cs)**:
-Represents a distinct configuration node. It holds arguments and groups, and defines a constructor
-delegate to produce a result.
-* **[Context](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Context.cs)**: A
-  dictionary-like structure holding parsed argument values and sub-contexts. Used during
-  construction.
-*
-**[IArgument](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Argument/IArgument.cs)**:
-Interface implemented by all typed parameters (e.g. `IntegerArgument`, `StringArgument`). Handles
-parsing and validation.
+* **[
+  `SettingsBuilder<TResult>`](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Builder/SettingsBuilder.cs)**:
+  Coordinates one or more `SettingsNode<TResult>` definitions, exposes `Parse()`, `Execute()`,
+  `Execute(Context)`, and `ToXsd()`.
+* **[
+  `SettingsNode<TResult>`](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Builder/SettingsNode.cs)**:
+  Organizes `IArgument` entries and `SettingsMethodGroup`s, and registers a `.Constructs(...)`
+  delegate producing `TResult`.
+* **[`Context`](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Context.cs)**:
+  Holds parsed argument instances with typed accessors (`GetInt`, `GetString`, `GetBool`, `Get<T>`),
+  mutation (`Set`), and locking (`Lock`).
+* **[
+  `IArgument`](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Argument/IArgument.cs)**:
+  Implemented by all typed parameter definitions (`IntegerArgument`, `StringArgument`,
+  `SingleSelectArgument<T>`, `PathArgument`, `WordArgument`, etc.).
 
 ---
 
 ## 2. Defining Arguments
 
-Arguments are created using factory methods in the static class
+Arguments are created using factory methods on
 **[Arguments](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Settings/Arguments.cs)**:
 
 ```csharp
 using NeoKolors.Settings;
 
-// Integer between 0 and 100
-var integerArg = Arguments.Integer(min: 0, max: 100);
+// Integer between 0 and 100 with default 50
+var integerArg = Arguments.Integer(min: 0, max: 100, defaultValue: 50);
 
-// Required string matching a pattern or length
-var stringArg = Arguments.String();
+// String with default value
+var stringArg = Arguments.String(defaultValue: "localhost");
 
-// Single selection out of predefined values
-var selectionArg = Arguments.SingleSelect("OptionA", "OptionB", "OptionC");
+// Single selection out of predefined values (first parameter is defaultIndex)
+var selectionArg = Arguments.SingleSelect(0, "OptionA", "OptionB", "OptionC");
 ```
 
 ---
 
 ## 3. Creating a Settings Builder
 
-Below is an example of creating a builder to configure and instantiate a custom class
-`ServerConfig`:
-
 ```csharp
 using NeoKolors.Settings;
+using NeoKolors.Settings.Builder;
 
-public class ServerConfig {
-    public string Host { get; }
-    public int Port { get; }
-    
-    public ServerConfig(string host, int port) {
-        Host = host;
-        Port = port;
-    }
-}
+public record ServerConfig(string Host, int Port);
 
-// Defining the settings structure
-var builder = SettingsBuilder<ServerConfig>.Build("server-settings",
-    SettingsNode<ServerConfig>.New("default")
-        .Argument("host", Arguments.String())
-        .Argument("port", Arguments.Integer(1024, 65535))
-        .Constructs(context => new ServerConfig(
-            (string)context["host"].Get(),
-            (int)context["port"].Get()
-        ))
+var builder = new SettingsBuilder<ServerConfig>((in ISettingsNodeCollection<ServerConfig> nodes) =>
+    nodes.Node("default", node =>
+        node.Argument("host", Arguments.String(defaultValue: "localhost"))
+            .Argument("port", Arguments.Integer(min: 1024, max: 65535, defaultValue: 8080))
+            .Constructs((in Context ctx) => new ServerConfig(
+                ctx.GetString("host"),
+                ctx.GetInt("port")
+            ))
+    )
 );
 
-// Retrieve the constructed result after parsing
-ServerConfig config = builder.GetResult();
+Context context = builder.Parse();
+context.Set("port", 9090);
+
+ServerConfig config = builder.Execute(context);
 ```
 
 ---
 
-## 4. Conditional Settings Groups
+## 4. Method Groups (`SettingsMethodGroup`)
 
-Use `SettingsGroup` to support different configuration paths (like setting password credentials vs.
-SSH keys):
+Use `SettingsMethodGroup` and `SettingsMethodOption` to support alternative configuration
+strategies:
 
 ```csharp
-var authGroup = SettingsGroup.New("auth")
-    .Option(SettingsGroupOption.New("password")
-        .Argument("pass", Arguments.String())
-        .Merges((cin, cout) => cout["secret"] <<= cin["pass"].Get())
-    )
-    .Option(SettingsGroupOption.New("sshkey")
+var authGroup = new SettingsMethodGroup()
+    .Argument("secret", Arguments.String())
+    .Option("password", opt => opt
+        .Argument("pass", Arguments.String(defaultValue: "secret"))
+        .OnMerge((in Context target, Context optCtx) => target.Set("secret", optCtx.GetString("pass"))))
+    .Option("sshkey", opt => opt
         .Argument("keypath", Arguments.Path())
-        .Merges((cin, cout) => cout["secret"] <<= cin["keypath"].Get())
-    );
+        .OnMerge((in Context target, Context optCtx) => target.Set("secret", optCtx["keypath"])));
 ```
+
+Options can also use `.AutoMerges()` to copy all option arguments directly into the parent
+`Context`.
+
+---
+
+## 5. XML Reading & XSD Generation
+
+- **`XsdSettingsBuilder`**: Generates an XML Schema (`GetXsd()` / `GetXsd(file)`) from an
+  `ISettingsBuilder` or `ISettingsNode`.
+- **`XmlSettingsReader<TResult>`**: Populates a `SettingsNode<TResult>` from an XML file via
+  `ReadXmlFile(string filePath)`.
+
+---
+
+## 6. Command Modeling (`NeoKolors.Settings.Command`)
+
+`NeoKolors.Settings.Command` provides command-syntax descriptors (`CommandSyntax`, `Usage`,
+`FlagInfo`, `ParamInfo`, `SwitchInfo`) and `CommandDispatcher<TResult>` / `CommandNode<TResult>`
+scaffolding (note that runtime `Parse`/`Execute` on `CommandDispatcher` and `CommandNode` are
+currently unimplemented).

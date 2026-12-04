@@ -169,7 +169,7 @@ public class WidgetsTests {
                     }
                 }
             ),
-            style: NKBorderStyle.GetRounded()
+            style: NKBorderStyle.GetNormal()
         );
 
         var host = new InlineLifecycleHost {
@@ -311,5 +311,223 @@ public class WidgetsTests {
             var c = canvas.Data[x, y];
             Assert.True(c.Style.BColor.IsRgb, $"Dummy 'B' cell [{x}, {y}] with char '{c.Char}' does not have RGB background color");
         }
+    }
+
+    [Fact]
+    public async Task NKWidgets_StatusAsync_AllowsConfiguringUnderlyingElement() {
+        StatusElement? capturedElement = null;
+        var            executed        = false;
+
+        await NKWidgets.StatusAsync(
+            "Initial status",
+            async ctx => {
+                executed        = true;
+                capturedElement = ctx.Element;
+
+                Assert.NotNull(ctx.Element);
+                Assert.NotNull(ctx.StatusElement);
+                Assert.Same(ctx.Element, ctx.StatusElement);
+                Assert.NotNull(ctx.Spinner);
+                Assert.Same(ctx.Element.Spinner, ctx.Spinner);
+                Assert.NotNull(ctx.InlineContext);
+
+                Assert.Equal("[CUSTOM_OK]", ctx.Element.SuccessIcon.AsT);
+                Assert.Equal(3,             ctx.Element.Gap.AsT);
+
+                ctx.Element.SuccessText = "All done custom!";
+                ctx.Status              = "Updated status";
+                ctx.Invalidate();
+                ctx.PersistOnExit = false;
+
+                await Task.Yield();
+            },
+            status => {
+                status.SuccessIcon = "[CUSTOM_OK]";
+                status.Gap         = 3;
+            },
+            persistOnExit: false
+        );
+
+        Assert.True(executed);
+        Assert.NotNull(capturedElement);
+        Assert.True(capturedElement.IsCompleted.AsT);
+        Assert.Equal("All done custom!", capturedElement.SuccessText.AsT);
+    }
+
+    [Fact]
+    public async Task NKWidgets_StatusAsync_AcceptsPreconfiguredStatusElement() {
+        var statusElement = new StatusElement("Custom element text", SpinnerStyle.Line) {
+            SuccessIcon = "[DONE]",
+            Gap         = 2
+        };
+
+        var executed = false;
+
+        await NKWidgets.StatusAsync(
+            statusElement,
+            async ctx => {
+                executed = true;
+                Assert.Same(statusElement, ctx.Element);
+                Assert.Equal("[DONE]", ctx.Element.SuccessIcon.AsT);
+                ctx.PersistOnExit = false;
+                await Task.Yield();
+            },
+            s => {
+                s.SuccessText = "Overridden via configure";
+            },
+            false
+        );
+
+        Assert.True(executed);
+        Assert.True(statusElement.IsCompleted.AsT);
+        Assert.Equal("Overridden via configure", statusElement.SuccessText.AsT);
+    }
+
+    [Fact]
+    public async Task NKWidgets_ProgressAsync_AllowsConfiguringUnderlyingProgressBar() {
+        ProgressBarElement? capturedBar = null;
+        var                 executed    = false;
+
+        await NKWidgets.ProgressAsync(
+            "Downloading packages...",
+            async ctx => {
+                executed    = true;
+                capturedBar = ctx.ProgressBar;
+
+                Assert.NotNull(ctx.ProgressBar);
+                Assert.NotNull(ctx.Element);
+                Assert.Same(ctx.ProgressBar, ctx.Element);
+                Assert.NotNull(ctx.DescriptionSignal);
+                Assert.NotNull(ctx.InlineContext);
+
+                Assert.Equal(30,  ctx.ProgressBar.Width.AsT);
+                Assert.Equal('=', ctx.ProgressBar.FilledChar.AsT);
+                Assert.Equal('.', ctx.ProgressBar.EmptyChar.AsT);
+                Assert.True(ctx.ProgressBar.UseSmoothBlocks.AsT);
+
+                ctx.Report(0.5, "Halfway there!");
+                Assert.Equal(0.5,              ctx.Value);
+                Assert.Equal("Halfway there!", ctx.Description);
+
+                ctx.Invalidate();
+                ctx.PersistOnExit = false;
+
+                await Task.Yield();
+            },
+            bar => {
+                bar.Width           = 30;
+                bar.FilledChar      = '=';
+                bar.EmptyChar       = '.';
+                bar.UseSmoothBlocks = true;
+            },
+            false
+        );
+
+        Assert.True(executed);
+        Assert.NotNull(capturedBar);
+        Assert.Equal(0.5, capturedBar.Value.AsT);
+    }
+
+    [Fact]
+    public async Task NKWidgets_ProgressAsync_AllowsConfiguringBarAndTitleText() {
+        var executed = false;
+
+        await NKWidgets.ProgressAsync(
+            "Initial title",
+            async ctx => {
+                executed = true;
+                Assert.NotNull(ctx.TitleElement);
+                Assert.Equal(40, ctx.ProgressBar.Width.AsT);
+                ctx.PersistOnExit = false;
+                await Task.Yield();
+            },
+            (bar, _) => {
+                bar.Width          = 40;
+                bar.ShowPercentage = false;
+            },
+            false
+        );
+
+        Assert.True(executed);
+    }
+
+    [Fact]
+    public async Task NKWidgets_ProgressAsync_AcceptsPreconfiguredProgressBar() {
+        var bar = new ProgressBarElement {
+            Width      = 25,
+            FilledChar = '#',
+            EmptyChar  = '-'
+        };
+
+        var executed = false;
+
+        await NKWidgets.ProgressAsync(
+            bar,
+            "Custom bar title",
+            async ctx => {
+                executed = true;
+                Assert.Same(bar, ctx.ProgressBar);
+                ctx.Report(1.0);
+                ctx.PersistOnExit = false;
+                await Task.Yield();
+            },
+            persistOnExit: false
+        );
+
+        Assert.True(executed);
+        Assert.Equal(1.0, bar.Value.AsT);
+    }
+
+    [Fact]
+    public void StatusElement_CustomSpinnerConstructor_And_DirectRender() {
+        var customSpinner = new SpinnerElement(SpinnerStyle.Line);
+
+        var status = new StatusElement(customSpinner, "Checking assets") {
+            SuccessIcon = "[OK]",
+            Gap         = 2
+        };
+
+        Assert.Same(customSpinner, status.Spinner);
+
+        var canvas    = new NKCharCanvas(30, 1);
+        var renderCtx = new RenderContext(canvas);
+        status.Render(renderCtx, new Size2D(30, 1));
+
+        // First char should be from line spinner '-'
+        Assert.Equal('-', canvas.Data[0, 0].Char);
+
+        // Gaps
+        Assert.Equal(' ', canvas.Data[1, 0].Char);
+        Assert.Equal(' ', canvas.Data[2, 0].Char);
+
+        // 'C' from "Checking assets"
+        Assert.Equal('C', canvas.Data[3, 0].Char);
+    }
+
+    [Fact]
+    public void ProgressBarElement_ExtendedConstructor_And_DirectRender() {
+        var bar = new ProgressBarElement(
+            0.5,
+            0.0,
+            1.0,
+            10,
+            false,
+            '*',
+            '.'
+        );
+
+        Assert.Equal('*', bar.FilledChar.AsT);
+        Assert.Equal('.', bar.EmptyChar.AsT);
+        Assert.Equal(10,  bar.Width.AsT);
+
+        var canvas    = new NKCharCanvas(10, 1);
+        var renderCtx = new RenderContext(canvas);
+        bar.Render(renderCtx, new Size2D(10, 1));
+
+        for (var x = 0; x < 5; x++)
+            Assert.Equal('*', canvas.Data[x, 0].Char);
+
+        for (var x = 5; x < 10; x++)
+            Assert.Equal('.', canvas.Data[x, 0].Char);
     }
 }

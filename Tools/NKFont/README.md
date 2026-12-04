@@ -2,123 +2,104 @@
 
 [![Build & Test](https://img.shields.io/github/actions/workflow/status/KryKomDev/NeoKolors/ci.yml?branch=main&style=for-the-badge&label=Build%20%26%20Test&labelColor=%232a313c)](https://github.com/KryKomDev/NeoKolors/actions/workflows/ci.yml) [![NuGet Version](https://img.shields.io/nuget/v/NeoKolors.Tools.NKFont?style=for-the-badge&labelColor=%232a313c&color=%23e051c6)](https://www.nuget.org/packages/NeoKolors.Tools.NKFont) [![NuGet Downloads](https://img.shields.io/nuget/dt/NeoKolors.Tools.NKFont?style=for-the-badge&labelColor=%232a313c&color=%23d69a00)](https://www.nuget.org/packages/NeoKolors.Tools.NKFont) [![License](https://img.shields.io/github/license/KryKomDev/NeoKolors?style=for-the-badge&labelColor=%232a313c&color=%2358a6ff)](https://github.com/KryKomDev/NeoKolors/blob/main/LICENSE)
 
-`NKFontTool` is a command-line interface (CLI) tool designed to manage, compile, display, inspect,
-and create custom TUI fonts for the NeoKolors framework.
-
-The tool parses font source definitions (XML configurations and raw `.nkg` text files) and converts
-them into optimized, pre-validated binary `.nkf` assets.
+`NeoKolors.Tools.NKFont` (`nkfont`) is the global CLI tool for creating, editing, compiling,
+inspecting, previewing, and installing terminal fonts for the NeoKolors typography engine.
 
 ---
 
 ## Installation & Running
 
-### 1. Development Mode
-
-To run the tool directly from source during development:
+### 1. Install from NuGet
 
 ```bash
-dotnet run --project Tools/NKFont/NeoKolors.Tools.NKFont.csproj -- [arguments]
+dotnet tool install --global NeoKolors.Tools.NKFont
 ```
 
-### 2. Install as a .NET Global Tool
-
-The project is configured to pack as a .NET Tool under the command name `nkfont`. To pack and
-install it locally:
+### 2. Pack & Install from Local Source
 
 ```bash
-# Package the tool
 dotnet pack Tools/NKFont/NeoKolors.Tools.NKFont.csproj -c Release
-
-# Install globally from the build directory
 dotnet tool install --global --add-source Tools/NKFont/bin/Release NeoKolors.Tools.NKFont
 ```
 
-Once installed, you can execute it from anywhere using the command:
+Or run directly during development:
 
 ```bash
-nkfont [arguments]
+dotnet run --project Tools/NKFont/NeoKolors.Tools.NKFont.csproj -- [arguments]
 ```
 
 ---
 
 ## Commands and Usage
 
-### `create` (alias `new`)
+### `new`
 
-Creates a new blank XML font definition folder structure.
+Creates a new blank XML V3 font definition folder structure.
 
 ```bash
-nkfont create <output-dir> [font-name] [options]
+nkfont new <output-dir> [font-name] [options]
 ```
 
 - **Arguments**:
-    - `output-dir` (Required): The output directory where the configuration files and glyph
-      subfolders are initialized.
-    - `font-name` (Optional): The internal name of the font. Defaults to the folder name if omitted.
+    - `output-dir` (Required): Output directory where configuration files and glyph folders are
+      initialized.
+    - `font-name` (Optional): Internal font name. Defaults to the directory name if omitted.
 - **Options**:
-    - `-a` | `--all-ascii`: Automatically creates directories (`lowercase`, `uppercase`, `digits`,
-      `special`) and populates them with template `.nkg` files for all printable ASCII characters.
-      It also generates the complete `Map.xml` mapping.
+    - `-a` | `--all-ascii`: Scaffolds `.nkg` files and `Map.xml` mappings for all printable ASCII
+      characters.
+    - `-f` | `--force`: Overwrite existing files in the target directory.
 
-**Example**:
+---
+
+### `edit` (alias `editor`)
+
+Launches the interactive terminal TUI glyph editor.
 
 ```bash
-nkfont create ./MyNewFont CoolFont -a
+nkfont edit [path]
 ```
 
 ---
 
 ### `compile`
 
-Compiles an XML font definition directory or zip file into a highly-compressed binary `.nkf` font.
+Compiles an XML font definition directory, manifest, or `.zip` archive into a binary `.nkf` file.
 
 ```bash
 nkfont compile <xml-path> [output-nkf]
 ```
 
-- **Arguments**:
-    - `xml-path` (Required): The directory path or path to a zip file containing the XML font
-      definitions.
-    - `output-nkf` (Optional): The output path for the compiled `.nkf` binary file. If omitted,
-      saves using the font's internal name in the current directory.
-
-**Example**:
-
-```bash
-nkfont compile ./MyNewFont ./MyNewFont.nkf
-```
-
 ---
 
-### `display` (aliases `show`, `render`)
+### `display`
 
-Renders a text string using the specified font directly inside the terminal. This is useful for
-visual validation during font design.
-
-```bash
-nkfont display <font> <text...>
-```
-
-- **Arguments**:
-    - `font` (Required): A built-in font name (`Bytesized`, `Future`, `Dummy`), a compiled `.nkf`
-      file path, or a path to a raw XML font folder/zip.
-    - `text` (Required): The text to display. Supports ANSI coloring codes for styled output.
-
-**Example**:
+Renders text in the terminal using a built-in, installed, `.nkf`, `.flf` (FIGlet), or XML font.
 
 ```bash
-# Render using built-in font
-nkfont display Future "Hello World"
-
-# Render using custom binary font
-nkfont display ./MyNewFont.nkf "Custom Typography"
+nkfont display <font> <text...> [options]
 ```
+
+- **Options**:
+    - `-a` | `--horizontal-align` | `--halign`: Horizontal alignment (`Left`, `Center`, `Right`).
+    - `--vertical-align` | `--valign`: Vertical alignment (`Top`, `Center`, `Bottom`).
+    - `--overflow`: Allow text to overflow bounds instead of clipping.
+    - `-j` | `--justify` | `--justify-text`: Justify text within the bounding width.
+    - `--word-wrap` | `--wrap`: Word wrap behavior (`None`, `Hard`, `Word`).
+    - `-w` | `--width <int>` / `-H` | `--height <int>`: Bounding box width/height.
+    - `-c` | `--color` | `--coloring <color>`: Foreground color (e.g., `Red`, `#FF0000`).
+    - `--hgrad <stops>` / `--vgrad <stops>`: Comma-separated gradient color stops (e.g.
+      `#00dcb4,#5400ff`).
+    - `--letter-spacing <int>` / `--word-spacing <int>` / `--leading` (`--line-spacing`) `<int>`:
+      Spacing overrides.
+    - `--ligatures <bool>`: Enable or disable ligatures.
+    - `--proportions <mode>`: `monospaced` (`mono`), `variable` (`var`), or `kerning`.
 
 ---
 
 ### `list`
 
-Lists all available built-in fonts pre-registered in the active session.
+Lists all built-in fonts and locally installed fonts stored under AppData
+(`NeoKolors/NKFont/Fonts`).
 
 ```bash
 nkfont list
@@ -126,50 +107,51 @@ nkfont list
 
 ---
 
-### `font` (alias `inspect-font`)
+### `inspect-font` (alias `font`)
 
-Lists all characters, symbols, and ligatures mapped inside a specified font.
-
-```bash
-nkfont font <font>
-```
-
-- **Arguments**:
-    - `font` (Required): A built-in font name, compiled `.nkf` file path, or XML font folder/zip.
-
-**Example**:
+Displays font metadata, spacing settings, and mapped glyphs.
 
 ```bash
-nkfont font Bytesized
+nkfont inspect-font <font> [--only-meta | -m | --skip-glyphs] [--only-glyphs | -g | --skip-meta]
 ```
 
 ---
 
-### `glyph` (alias `inspect-glyph`)
+### `inspect-glyph` (alias `glyph`)
 
-Inspects a single glyph inside a font. It details its width, height, alignment points, and prints a
-visual preview highlighting the glyph's structure and anchor bounds.
+Inspects a single glyph's dimensions, alignment anchors, and visual cell layout.
 
 ```bash
-nkfont glyph <font> <character-or-ligature>
+nkfont inspect-glyph <font> <glyph> [--only-meta | -m | --skip-glyph] [--only-glyph | -g | --skip-meta]
 ```
 
-- **Arguments**:
-    - `font` (Required): A built-in font name, compiled `.nkf` file path, or XML font folder/zip.
-    - `character-or-ligature` (Required): The character symbol (e.g. `a`) or ligature string (e.g.
-      `fi`) to inspect.
+---
 
-**Example**:
+### `install` (alias `add`) & `uninstall` (alias `remove`)
+
+Install or remove `.nkf` / `.flf` font files from the tool's local font store so they can be
+referenced by name in `display`, `inspect-font`, and `inspect-glyph`:
 
 ```bash
-nkfont glyph Future a
+nkfont install ./MyFont.nkf
+nkfont uninstall MyFont
+```
+
+---
+
+### `clean-logs`
+
+Deletes temporary log files generated by the `nkfont` CLI.
+
+```bash
+nkfont clean-logs
 ```
 
 ---
 
 ## Code Reference
 
-- **CLI Logic
-  entrypoint**: [Program.cs](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Tools/NKFont/Program.cs)
+- **CLI
+  Entrypoint**: [Program.cs](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Tools/NKFont/Program.cs)
 - **Project
-  Configuration**: [NKFontTool.csproj](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Tools/NKFont/NeoKolors.Tools.NKFont.csproj)
+  File**: [NeoKolors.Tools.NKFont.csproj](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Tools/NKFont/NeoKolors.Tools.NKFont.csproj)

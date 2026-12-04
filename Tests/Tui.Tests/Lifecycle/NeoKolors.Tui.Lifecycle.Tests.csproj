@@ -9,4 +9,17 @@
         <ProjectReference Include="..\..\..\Src\Tui\Elements\NeoKolors.Tui.Elements.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <PackageReference Update="Metriks" Version="2026.4.1-preview.1"/>
+        <PackageReference Update="Microsoft.NET.Test.Sdk" Version="18.12.0"/>
+        <PackageReference Update="MinVer" Version="8.0.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Update="xunit.runner.visualstudio" Version="4.0.1">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
 </Project>

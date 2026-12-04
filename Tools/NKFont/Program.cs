@@ -2,6 +2,7 @@
 // Copyright (c) 2026 KryKom
 
 using System.CommandLine;
+using System.Globalization;
 using Metriks;
 using NeoKolors.Common;
 using NeoKolors.Console;
@@ -12,6 +13,7 @@ using NeoKolors.Tui.Fonts;
 using NeoKolors.Tui.Fonts.Assets;
 using NeoKolors.Tui.Widgets;
 using static System.Text.Encoding;
+using static NeoKolors.Tui.Core.HorizontalAlign;
 using NKTableStyle = NeoKolors.Tui.Core.NKTableStyle;
 
 namespace NeoKolors.Tools.NKFont;
@@ -73,22 +75,23 @@ internal static class Program {
             parseResult => {
                 var xmlPath   = parseResult.GetValue(xmlPathArg) ?? string.Empty;
                 var outputNkf = parseResult.GetValue(outputNkfArg);
-                HandleCompile(xmlPath, outputNkf);
+
+                return HandleCompile(xmlPath, outputNkf);
             }
         );
 
-        // 2. display command
+        // 2. preview command
         var fontArg = new Argument<string>("font") {
             Description = "A built-in font name, compiled .nkf file, or raw XML font folder/zip."
         };
 
         var textArg = new Argument<string[]>("text") {
-            Description = "The text to display."
+            Description = "The text to preview."
         };
 
         var halignOption = new Option<HorizontalAlign>("--horizontal-align", "--halign", "-a") {
             Description         = "Horizontal alignment of rendered text (Left, Center, Right).",
-            DefaultValueFactory = _ => HorizontalAlign.LEFT
+            DefaultValueFactory = _ => LEFT
         };
 
         var valignOption = new Option<VerticalAlign>("--vertical-align", "--valign") {
@@ -151,32 +154,29 @@ internal static class Program {
             Description = "Font proportions mode: monospaced (mono), variable (var), or kerning."
         };
 
-        var displayCommand = new Command("display", "Display/render the given string using a specified font.");
-        displayCommand.Arguments.Add(fontArg);
-        displayCommand.Arguments.Add(textArg);
-        displayCommand.Options.Add(halignOption);
-        displayCommand.Options.Add(valignOption);
-        displayCommand.Options.Add(overflowOption);
-        displayCommand.Options.Add(justifyOption);
-        displayCommand.Options.Add(wordWrapOption);
-        displayCommand.Options.Add(widthOption);
-        displayCommand.Options.Add(heightOption);
-        displayCommand.Options.Add(colorOption);
-        displayCommand.Options.Add(hgradOption);
-        displayCommand.Options.Add(vgradOption);
-        displayCommand.Options.Add(letterSpacingOption);
-        displayCommand.Options.Add(wordSpacingOption);
-        displayCommand.Options.Add(leadingOption);
-        displayCommand.Options.Add(ligaturesOption);
-        displayCommand.Options.Add(proportionsOption);
+        var previewCommand = new Command("preview", "Display/render the given string using a specified font.");
+        previewCommand.Arguments.Add(fontArg);
+        previewCommand.Arguments.Add(textArg);
+        previewCommand.Options.Add(halignOption);
+        previewCommand.Options.Add(valignOption);
+        previewCommand.Options.Add(overflowOption);
+        previewCommand.Options.Add(justifyOption);
+        previewCommand.Options.Add(wordWrapOption);
+        previewCommand.Options.Add(widthOption);
+        previewCommand.Options.Add(heightOption);
+        previewCommand.Options.Add(colorOption);
+        previewCommand.Options.Add(hgradOption);
+        previewCommand.Options.Add(vgradOption);
+        previewCommand.Options.Add(letterSpacingOption);
+        previewCommand.Options.Add(wordSpacingOption);
+        previewCommand.Options.Add(leadingOption);
+        previewCommand.Options.Add(ligaturesOption);
+        previewCommand.Options.Add(proportionsOption);
 
-        displayCommand.Aliases.Add("show");
-        displayCommand.Aliases.Add("render");
-
-        displayCommand.SetAction(
+        previewCommand.SetAction(
             parseResult => {
                 var font      = parseResult.GetValue(fontArg) ?? string.Empty;
-                var textParts = parseResult.GetValue(textArg) ?? Array.Empty<string>();
+                var textParts = parseResult.GetValue(textArg) ?? [];
                 var text      = string.Join(" ", textParts);
 
                 var displayOpts = new DisplayOptions(
@@ -215,21 +215,26 @@ internal static class Program {
             Description = "Add all printable ASCII characters to the blank font structure."
         };
 
+        var forceNewOption = new Option<bool>("--force") {
+            Description = "Force creation of a new font definition, even if one already exists."
+        };
+
         allAsciiOption.Aliases.Add("-a");
+        forceNewOption.Aliases.Add("-f");
 
-        var createCommand = new Command("create", "Create a new blank XML nkfont definition folder structure.");
-        createCommand.Arguments.Add(outputDirArg);
-        createCommand.Arguments.Add(fontNameArg);
-        createCommand.Options.Add(allAsciiOption);
+        var newCommand = new Command("new", "Create a new blank XML nkfont definition folder structure.");
+        newCommand.Arguments.Add(outputDirArg);
+        newCommand.Arguments.Add(fontNameArg);
+        newCommand.Options.Add(allAsciiOption);
+        newCommand.Options.Add(forceNewOption);
 
-        createCommand.Aliases.Add("new");
-
-        createCommand.SetAction(
+        newCommand.SetAction(
             parseResult => {
                 var outputDir = parseResult.GetValue(outputDirArg) ?? string.Empty;
                 var fontName  = parseResult.GetValue(fontNameArg);
                 var allAscii  = parseResult.GetValue(allAsciiOption);
-                HandleCreate(outputDir, fontName, allAscii);
+                var forceNew  = parseResult.GetValue(forceNewOption);
+                HandleNew(outputDir, fontName, allAscii, forceNew);
             }
         );
 
@@ -250,12 +255,12 @@ internal static class Program {
             Description = "Only list font glyphs."
         };
 
-        var inspectFontCommand = new Command("font", "List all glyphs contained inside a specified font.");
+        var inspectFontCommand = new Command("inspect-font", "List all glyphs contained inside a specified font.");
         inspectFontCommand.Arguments.Add(inspectFontArg);
         inspectFontCommand.Add(inspectFontOnlyMetaSwitch);
         inspectFontCommand.Add(inspectFontOnlyGlyphsSwitch);
 
-        inspectFontCommand.Aliases.Add("inspect-font");
+        inspectFontCommand.Aliases.Add("font");
 
         inspectFontCommand.Validators.Add(
             result => {
@@ -286,13 +291,13 @@ internal static class Program {
             Description = "Only show glyph."
         };
 
-        var inspectGlyphCommand = new Command("glyph", "Inspect a single glyph within a font, showing its properties and rendering it visually.");
+        var inspectGlyphCommand = new Command("inspect-glyph", "Inspect a single glyph within a font, showing its properties and rendering it visually.");
         inspectGlyphCommand.Arguments.Add(inspectFontArg);
         inspectGlyphCommand.Arguments.Add(inspectGlyphArg);
         inspectGlyphCommand.Options.Add(inspectGlyphOnlyMetaSwitch);
         inspectGlyphCommand.Options.Add(inspectGlyphOnlyGlyphSwitch);
 
-        inspectGlyphCommand.Aliases.Add("inspect-glyph");
+        inspectGlyphCommand.Aliases.Add("glyph");
 
         inspectGlyphCommand.Validators.Add(
             result => {
@@ -316,12 +321,11 @@ internal static class Program {
             Description = "The path to the .flf or .nkf font file to add."
         };
 
-        var addCommand = new Command("add", "Add a font file to the tools internal storage.");
-        addCommand.Arguments.Add(addPathArg);
-        addCommand.Aliases.Add("import");
-        addCommand.Aliases.Add("install");
+        var installCommand = new Command("install", "Add a font file to the tools internal storage.");
+        installCommand.Arguments.Add(addPathArg);
+        installCommand.Aliases.Add("add");
 
-        addCommand.SetAction(
+        installCommand.SetAction(
             parseResult => {
                 var fontPath = parseResult.GetValue(addPathArg) ?? string.Empty;
                 HandleAdd(fontPath);
@@ -333,12 +337,11 @@ internal static class Program {
             Description = "The name of the font to remove from internal storage."
         };
 
-        var removeCommand = new Command("remove", "Remove a font from the tools internal storage.");
-        removeCommand.Arguments.Add(removeNameArg);
-        removeCommand.Aliases.Add("delete");
-        removeCommand.Aliases.Add("uninstall");
+        var uninstall = new Command("uninstall", "Remove a font from the tools internal storage.");
+        uninstall.Arguments.Add(removeNameArg);
+        uninstall.Aliases.Add("remove");
 
-        removeCommand.SetAction(
+        uninstall.SetAction(
             parseResult => {
                 var fontName = parseResult.GetValue(removeNameArg) ?? string.Empty;
                 HandleRemove(fontName);
@@ -347,8 +350,6 @@ internal static class Program {
 
         // 9. clean-logs command
         var cleanLogsCommand = new Command("clean-logs", "Clean all log files generated by the nkfont tool.");
-        cleanLogsCommand.Aliases.Add("clear-logs");
-        cleanLogsCommand.Aliases.Add("flush-logs");
 
         cleanLogsCommand.SetAction(
             _ => {
@@ -356,51 +357,69 @@ internal static class Program {
             }
         );
 
+        // 10. edit command
+        var editPathArg = new Argument<string>("path") {
+            Description = "The path to the font folder or XML definition to edit. Defaults to current directory.",
+            Arity       = ArgumentArity.ZeroOrOne
+        };
+
+        var editCommand = new Command("edit", "Open the interactive TUI editor for editing nkfont definitions.");
+        editCommand.Arguments.Add(editPathArg);
+
+        editCommand.SetAction(
+            parseResult => {
+                var path = parseResult.GetValue(editPathArg) ?? Directory.GetCurrentDirectory();
+                NKFontEditor.Start(path);
+            }
+        );
+
         // Add commands to root
         var rootCommand = new RootCommand("NeoKolors NKFont CLI Tool - Manage, compile, display, and create TUI fonts.");
         rootCommand.Subcommands.Add(compileCommand);
-        rootCommand.Subcommands.Add(displayCommand);
-        rootCommand.Subcommands.Add(createCommand);
+        rootCommand.Subcommands.Add(previewCommand);
+        rootCommand.Subcommands.Add(newCommand);
         rootCommand.Subcommands.Add(listCommand);
         rootCommand.Subcommands.Add(inspectFontCommand);
         rootCommand.Subcommands.Add(inspectGlyphCommand);
-        rootCommand.Subcommands.Add(addCommand);
-        rootCommand.Subcommands.Add(removeCommand);
+        rootCommand.Subcommands.Add(installCommand);
+        rootCommand.Subcommands.Add(uninstall);
         rootCommand.Subcommands.Add(cleanLogsCommand);
+        rootCommand.Subcommands.Add(editCommand);
 
         // Invoke parsing and return the exit code
         return rootCommand.Parse(args).Invoke();
     }
 
-    private static void HandleCompile(string xmlPath, string? outputNkf) {
+    private static int HandleCompile(string xmlPath, string? outputNkf) {
         var fullXmlPath = Path.GetFullPath(xmlPath);
 
         if (!Directory.Exists(fullXmlPath) && !File.Exists(fullXmlPath)) {
             PrintError($"Source path '{fullXmlPath}' does not exist.");
 
-            return;
+            return 1;
         }
+
+        NKFontDeserializationResult? result = null;
+        var                          saved  = false;
 
         NKWidgets.Status(
             $"Reading and parsing XML font definition from '{Path.GetFileName(fullXmlPath)}'...",
             ctx => {
-                Tui.Fonts.NKFont? font;
+                result = NKFontSerializer.TryDeserializeXml(fullXmlPath);
 
-                try {
-                    font = NKFontSerializer.DeserializeXml(fullXmlPath);
-                }
-                catch (Exception ex) {
-                    ctx.Fail($"Failed to deserialize XML font: {ex.Message}");
+                if (!result.Success || result.Font == null) {
+                    var errCount = result.Errors.Count;
 
-                    return;
-                }
-
-                if (font == null) {
-                    ctx.Fail("Failed to load/compile XML font definition. Please check XML validation logs.");
+                    ctx.Fail(
+                        errCount > 0
+                            ? $"Failed to compile XML font ({errCount} error(s))."
+                            : "Failed to load/compile XML font definition."
+                    );
 
                     return;
                 }
 
+                var    font = result.Font;
                 string outputPath;
 
                 if (!string.IsNullOrEmpty(outputNkf)) {
@@ -415,13 +434,33 @@ internal static class Program {
 
                 try {
                     NKFontSerializer.SerializeBinary(font, outputPath);
+                    saved = true;
                     ctx.Success($"Successfully compiled font '{font.Name}' ({font.Glyphs.Count} glyphs) to '{outputPath}'!");
                 }
                 catch (Exception ex) {
-                    ctx.Fail($"Failed to save compiled font: {ex.Message}");
+                    ctx.Fail($"Failed to save compiled font '{outputPath}': {ex.Message}");
                 }
-            }
+            },
+            SpinnerStyle.Ascii
         );
+
+        if (result == null)
+            return 1;
+
+        foreach (var warning in result.Warnings)
+            PrintWarning($"  [WARN] {warning}");
+
+        if (!result.Success || result.Font == null) {
+            if (result.Errors.Count == 0)
+                PrintError("  [ERROR] Font compilation failed with no specific error details.");
+            else
+                foreach (var error in result.Errors)
+                    PrintError($"  [ERROR] {error}");
+
+            return 1;
+        }
+
+        return saved ? 0 : 1;
     }
 
     private record DisplayOptions(
@@ -478,7 +517,7 @@ internal static class Program {
             coloringStrategy = ColoringStrategies.VGrad(colors);
         }
         else if (!string.IsNullOrEmpty(options.Color)) {
-            if (NKColor.TryParse(options.Color, out var col)) {
+            if (NKColor.TryParse(options.Color, CultureInfo.CurrentCulture, out var col)) {
                 coloringStrategy = ColoringStrategies.Solid(col);
             }
             else {
@@ -561,7 +600,7 @@ internal static class Program {
             boundsWidth = options.Width.Value;
             canvasWidth = options.Overflow ? Math.Max(boundsWidth, measuredSize.X) : boundsWidth;
         }
-        else if (options.HorizontalAlign != HorizontalAlign.LEFT || options.Justify) {
+        else if (options.HorizontalAlign != LEFT || options.Justify) {
             boundsWidth = maxWindowWidth;
             canvasWidth = maxWindowWidth;
         }
@@ -598,7 +637,7 @@ internal static class Program {
 
         // var displayCard = new Border(
         //     element: new CanvasElement(canvas),
-        //     style: NKBorderStyle.GetRounded()
+        //     style: NKBorderStyle.GetNormal()
         // );
 
         NKWidgets.Render(new CanvasElement(canvas));
@@ -625,7 +664,7 @@ internal static class Program {
         var colors = new List<NKColor>(parts.Length);
 
         foreach (var part in parts)
-            if (NKColor.TryParse(part, out var c)) {
+            if (NKColor.TryParse(part, CultureInfo.CurrentCulture, out var c)) {
                 colors.Add(c);
             }
             else {
@@ -634,10 +673,10 @@ internal static class Program {
                 return null;
             }
 
-        return colors.ToArray();
+        return [.. colors];
     }
 
-    private static void HandleCreate(string outputDir, string? fontName, bool allAscii = false) {
+    private static void HandleNew(string outputDir, string? fontName, bool allAscii = false, bool forceNew = false) {
         var fullOutputDir = Path.GetFullPath(outputDir);
 
         if (string.IsNullOrWhiteSpace(fontName))
@@ -646,99 +685,43 @@ internal static class Program {
         if (string.IsNullOrWhiteSpace(fontName))
             fontName = "NewFont";
 
-        if (Directory.Exists(fullOutputDir) && Directory.EnumerateFileSystemEntries(fullOutputDir).Any()) {
-            PrintError($"Directory '{fullOutputDir}' is not empty. Please specify a new or empty directory.");
+        if (!forceNew                       &&
+            Directory.Exists(fullOutputDir) &&
+            Directory.EnumerateFileSystemEntries(fullOutputDir).Any()
+        ) {
+            PrintWarning("This action could overwrite existing files in directory.");
+            NKConsole.Write("Want to continue? [Y/n]: ");
+            var res = NKConsole.ReadBool(BoolStrings.Y_N);
 
-            return;
+            if (!res) {
+                PrintError($"Directory '{fullOutputDir}' is not empty. Please specify a new or empty directory.");
+
+                return;
+            }
         }
 
         try {
-            if (allAscii) {
-                NKWidgets.Progress(
-                    $"Scaffolding full ASCII font template for '{fontName}'...",
-                    pctx => {
-                        Directory.CreateDirectory(fullOutputDir);
+            if (allAscii)
+                NKWidgets.Status(
+                    $"Creating blank XML font definition for '{fontName}'...",
+                    ctx => {
+                        NKWidgets.Progress(
+                            $"Scaffolding full ASCII font template for '{fontName}'...",
+                            GenerateFiles,
+                            bar => {
+                                bar.Width           = 25;
+                                bar.FilledStyle     = new NKStyle(NKConsoleColor.MAGENTA);
+                                bar.UseSmoothBlocks = false;
+                                bar.FilledChar      = '=';
+                                bar.EmptyChar       = ' ';
+                                bar.ShowPercentage  = true;
+                            }
+                        );
 
-                        var manifestContent = ReadTemplate("manifest.nkfont");
-                        var configContent   = ReadTemplate("Config.xml").Replace("{FONT_NAME}", fontName);
-
-                        Directory.CreateDirectory(Path.Combine(fullOutputDir, "lowercase"));
-                        Directory.CreateDirectory(Path.Combine(fullOutputDir, "uppercase"));
-                        Directory.CreateDirectory(Path.Combine(fullOutputDir, "digits"));
-                        Directory.CreateDirectory(Path.Combine(fullOutputDir, "special"));
-
-                        var specialChars = new Dictionary<char, string> {
-                            { '!', "exclamation" }, { '"', "quote" }, { '#', "hash" }, { '$', "dollar" },
-                            { '%', "percent" }, { '&', "ampersand" }, { '\'', "apostrophe" }, { '(', "lparen" },
-                            { ')', "rparen" }, { '*', "asterisk" }, { '+', "plus" }, { ',', "comma" },
-                            { '-', "dash" }, { '.', "dot" }, { '/', "slash" }, { ':', "colon" },
-                            { ';', "semicolon" }, { '<', "lt" }, { '=', "equal" }, { '>', "gt" },
-                            { '?', "question" }, { '@', "at" }, { '[', "lbracket" }, { '\\', "backslash" },
-                            { ']', "rbracket" }, { '^', "caret" }, { '_', "underscore" }, { '`', "backtick" },
-                            { '{', "lbrace" }, { '|', "pipe" }, { '}', "rbrace" }, { '~', "tilde" }
-                        };
-
-                        var mapLines = new List<string> {
-                            "<FontMap xmlns=\"https://krykomdev.github.io/NeoKolors/Schemas/Fonts/v3/\">"
-                        };
-
-                        string GetXmlSymbol(char c) {
-                            return c switch {
-                                '&'  => "\\x26",
-                                '<'  => "\\x3c",
-                                '>'  => "\\x3e",
-                                '"'  => "\\x22",
-                                '\\' => "\\\\",
-                                _    => c.ToString()
-                            };
-                        }
-
-                        var totalCount = 26 + 26 + 10 + specialChars.Count;
-                        var current    = 0;
-
-                        for (var c = 'a'; c <= 'z'; c++) {
-                            File.WriteAllText(Path.Combine(fullOutputDir, "lowercase", $"{c}.nkg"), ".", UTF8);
-                            mapLines.Add($"    <Component Symbol=\"{c}\" File=\"lowercase/{c}.nkg\"/>");
-                            current++;
-                            pctx.Report(current / (double)totalCount, $"Generating lowercase/{c}.nkg...");
-                        }
-
-                        for (var c = 'A'; c <= 'Z'; c++) {
-                            File.WriteAllText(Path.Combine(fullOutputDir, "uppercase", $"{c}.nkg"), ".", UTF8);
-                            mapLines.Add($"    <Component Symbol=\"{c}\" File=\"uppercase/{c}.nkg\"/>");
-                            current++;
-                            pctx.Report(current / (double)totalCount, $"Generating uppercase/{c}.nkg...");
-                        }
-
-                        for (var c = '0'; c <= '9'; c++) {
-                            File.WriteAllText(Path.Combine(fullOutputDir, "digits", $"{c}.nkg"), ".", UTF8);
-                            mapLines.Add($"    <Component Symbol=\"{c}\" File=\"digits/{c}.nkg\"/>");
-                            current++;
-                            pctx.Report(current / (double)totalCount, $"Generating digits/{c}.nkg...");
-                        }
-
-                        foreach (var kvp in specialChars) {
-                            var symbol = kvp.Key;
-                            var name   = kvp.Value;
-                            File.WriteAllText(Path.Combine(fullOutputDir, "special", $"{name}.nkg"), ".", UTF8);
-                            mapLines.Add($"    <Component Symbol=\"{GetXmlSymbol(symbol)}\" File=\"special/{name}.nkg\"/>");
-                            current++;
-                            pctx.Report(current / (double)totalCount, $"Generating special/{name}.nkg...");
-                        }
-
-                        mapLines.Add("</FontMap>");
-                        var mapContent = string.Join(Environment.NewLine, mapLines);
-
-                        File.WriteAllText(Path.Combine(fullOutputDir, "manifest.nkfont"), manifestContent, UTF8);
-                        File.WriteAllText(Path.Combine(fullOutputDir, "Config.xml"),      configContent,   UTF8);
-                        File.WriteAllText(Path.Combine(fullOutputDir, "Map.xml"),         mapContent,      UTF8);
+                        ctx.Success($"Successfully created full ASCII XML font definition '{fontName}' at '{fullOutputDir}'!");
                     }
                 );
-
-                PrintSuccess($"Successfully created full ASCII XML font definition '{fontName}' at '{fullOutputDir}'!");
-                PrintSuccess("You can compile it using: nkfont compile <path-to-folder> <output-file.nkf>");
-            }
-            else {
+            else
                 NKWidgets.Status(
                     $"Creating blank XML font definition for '{fontName}'...",
                     ctx => {
@@ -760,11 +743,90 @@ internal static class Program {
                     }
                 );
 
-                PrintSuccess("You can compile it using: nkfont compile <path-to-folder> <output-file.nkf>");
-            }
+            PrintInfo("\nYou can compile it using: nkfont compile <path-to-folder> <output-file.nkf>");
         }
         catch (Exception ex) {
             PrintError($"Failed to create template: {ex.Message}");
+        }
+
+        return;
+
+        void GenerateFiles(ProgressContext pctx) {
+            Directory.CreateDirectory(fullOutputDir);
+
+            var manifestContent = ReadTemplate("manifest.nkfont");
+            var configContent   = ReadTemplate("Config.xml").Replace("{FONT_NAME}", fontName);
+
+            Directory.CreateDirectory(Path.Combine(fullOutputDir, "lowercase"));
+            Directory.CreateDirectory(Path.Combine(fullOutputDir, "uppercase"));
+            Directory.CreateDirectory(Path.Combine(fullOutputDir, "digits"));
+            Directory.CreateDirectory(Path.Combine(fullOutputDir, "special"));
+
+            var specialChars = new Dictionary<char, string> {
+                { '!', "exclamation" }, { '"', "quote" }, { '#', "hash" }, { '$', "dollar" },
+                { '%', "percent" }, { '&', "ampersand" }, { '\'', "apostrophe" }, { '(', "lparen" },
+                { ')', "rparen" }, { '*', "asterisk" }, { '+', "plus" }, { ',', "comma" },
+                { '-', "dash" }, { '.', "dot" }, { '/', "slash" }, { ':', "colon" },
+                { ';', "semicolon" }, { '<', "lt" }, { '=', "equal" }, { '>', "gt" },
+                { '?', "question" }, { '@', "at" }, { '[', "lbracket" }, { '\\', "backslash" },
+                { ']', "rbracket" }, { '^', "caret" }, { '_', "underscore" }, { '`', "backtick" },
+                { '{', "lbrace" }, { '|', "pipe" }, { '}', "rbrace" }, { '~', "tilde" }
+            };
+
+            var mapLines = new List<string> {
+                "<FontMap xmlns=\"https://krykomdev.github.io/NeoKolors/Schemas/Fonts/v3/\">"
+            };
+
+            var totalCount = 26 + 26 + 10 + specialChars.Count;
+            var current    = 0;
+
+            for (var c = 'a'; c <= 'z'; c++) {
+                File.WriteAllText(Path.Combine(fullOutputDir, "lowercase", $"{c}.nkg"), c.ToString(), UTF8);
+                mapLines.Add($"    <Component Symbol=\"{c}\" File=\"lowercase/{c}.nkg\"/>");
+                current++;
+                pctx.Report(current / (double)totalCount, $"Generating lowercase/{c}.nkg...");
+            }
+
+            for (var c = 'A'; c <= 'Z'; c++) {
+                File.WriteAllText(Path.Combine(fullOutputDir, "uppercase", $"{c}.nkg"), c.ToString(), UTF8);
+                mapLines.Add($"    <Component Symbol=\"{c}\" File=\"uppercase/{c}.nkg\"/>");
+                current++;
+                pctx.Report(current / (double)totalCount, $"Generating uppercase/{c}.nkg...");
+            }
+
+            for (var c = '0'; c <= '9'; c++) {
+                File.WriteAllText(Path.Combine(fullOutputDir, "digits", $"{c}.nkg"), c.ToString(), UTF8);
+                mapLines.Add($"    <Component Symbol=\"{c}\" File=\"digits/{c}.nkg\"/>");
+                current++;
+                pctx.Report(current / (double)totalCount, $"Generating digits/{c}.nkg...");
+            }
+
+            foreach (var (symbol, name) in specialChars) {
+                File.WriteAllText(Path.Combine(fullOutputDir, "special", $"{name}.nkg"), symbol.ToString(), UTF8);
+                mapLines.Add($"    <Component Symbol=\"{GetXmlSymbol(symbol)}\" File=\"special/{name}.nkg\"/>");
+                current++;
+                pctx.Report(current / (double)totalCount, $"Generating special/{name}.nkg...");
+            }
+
+            mapLines.Add("</FontMap>");
+            var mapContent = string.Join(Environment.NewLine, mapLines);
+
+            File.WriteAllText(Path.Combine(fullOutputDir, "manifest.nkfont"), manifestContent, UTF8);
+            File.WriteAllText(Path.Combine(fullOutputDir, "Config.xml"),      configContent,   UTF8);
+            File.WriteAllText(Path.Combine(fullOutputDir, "Map.xml"),         mapContent,      UTF8);
+
+            return;
+
+            string GetXmlSymbol(char c) {
+                return c switch {
+                    '&'  => @"\x26",
+                    '<'  => @"\x3c",
+                    '>'  => @"\x3e",
+                    '"'  => @"\x22",
+                    '\\' => @"\\",
+                    _    => c.ToString()
+                };
+            }
         }
     }
 
@@ -782,11 +844,6 @@ internal static class Program {
     }
 
     private static void HandleList() {
-        System.Console.WriteLine();
-        NKConsole.WriteLine("Available Fonts:", new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine("────────────────", ConsoleColor.DarkYellow);
-        System.Console.WriteLine();
-
         var fontRows = new List<(string Name, string Author, string License, string Type, string Source)>();
 
         // Collect built-in fonts
@@ -827,38 +884,44 @@ internal static class Program {
         }
 
         if (fontRows.Count == 0) {
-            NKConsole.WriteLine("  No fonts available.", ConsoleColor.DarkGray);
-            System.Console.WriteLine();
+            NKConsole.WriteLine("No fonts available.\n", ConsoleColor.DarkGray);
 
             return;
         }
 
-        var headers = new IElement[] {
-            new Text(new AnsiString("FONT NAME",   new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("AUTHOR",      new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("LICENSE",     new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("TYPE/FORMAT", new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("SOURCE",      new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD)))
+        var headers = new Text[] {
+            new AnsiString("Name",    new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("Author",  new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("License", new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("Type",    new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("Origin",  new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD))
         };
 
-        var sorted = fontRows.OrderBy(x => x.Source).ThenBy(x => x.Name).ToList();
-        var rows   = new IReadOnlyList<IElement>[sorted.Count];
+        var sorted = fontRows.OrderBy(x => x.Source, StringComparer.Ordinal).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();
+        var rows   = new IReadOnlyList<Text>[sorted.Count];
 
         for (var i = 0; i < sorted.Count; i++) {
             var r = sorted[i];
 
             rows[i] = [
-                new Text(new AnsiString(r.Name,    new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD))),
-                new Text(new AnsiString(r.Author,  new NKStyle(ConsoleColor.White))),
-                new Text(new AnsiString(r.License, new NKStyle(ConsoleColor.Green))),
-                new Text(new AnsiString(r.Type,    new NKStyle(ConsoleColor.Cyan))),
-                new Text(new AnsiString(r.Source,  new NKStyle(r.Source == "Built-in" ? ConsoleColor.Magenta : ConsoleColor.Blue)))
+                new AnsiString(r.Name,    new NKStyle(NKConsoleColor.MAGENTA, styles: NKTextStyles.BOLD)),
+                new AnsiString(r.Author,  new NKStyle()),
+                new AnsiString(r.License, new NKStyle()),
+                new AnsiString(r.Type,    new NKStyle()),
+                new AnsiString(r.Source,  new NKStyle())
             ];
         }
 
-        var table = new Table(headers, rows, NKTableStyle.GetMinimal());
+        var table = new Table(
+            headers,
+            rows,
+            NKTableStyle.GetAscii(features: NKTableStyle.Features.HEADER_SEPARATOR),
+            columnAlignments: [RIGHT, LEFT, LEFT, RIGHT, LEFT],
+            cellPadding: new Spacing(0, 3),
+            margin: new Spacing(1)
+        );
+
         NKWidgets.Render(table);
-        System.Console.WriteLine();
     }
 
     private static void HandleInspectFont(string fontKey, bool skipMeta = false, bool skipGlyphs = false) {
@@ -879,172 +942,116 @@ internal static class Program {
         if (skipMeta)
             goto glyphs;
 
-        System.Console.WriteLine();
+        NKConsole.WriteLine();
 
-        // Print Font Details Header
-        NKConsole.WriteLine("Font Details:", new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine("─────────────", ConsoleColor.DarkYellow);
-        System.Console.WriteLine();
+        var detailTypeStyle = new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD);
 
-        var detailsRows = new List<IReadOnlyList<IElement>> {
-            new IElement[] {
-                new Text(new AnsiString("Name:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        nkFont.Name,
-                        new NKStyle(ConsoleColor.White, styles: NKTextStyles.BOLD)
-                    )
-                )
+        var detailsRows = new List<IReadOnlyList<Text>> {
+            new Text[] {
+                new AnsiString("Name:", detailTypeStyle),
+                nkFont.Name
             }
         };
 
         if (!string.IsNullOrEmpty(nkFont.Info.SourceFormat))
             detailsRows.Add(
                 [
-                    new Text(new AnsiString("Source Format", new NKStyle(ConsoleColor.Cyan))),
-                    new Text(
-                        new AnsiString(nkFont.Info.SourceFormat, new NKStyle(ConsoleColor.White))
-                    )
+                    new AnsiString("Source Format:", detailTypeStyle),
+                    nkFont.Info.SourceFormat
                 ]
             );
 
         if (!string.IsNullOrEmpty(nkFont.Info.Author))
             detailsRows.Add(
                 [
-                    new Text(new AnsiString("Author:",          new NKStyle(ConsoleColor.Cyan))),
-                    new Text(new AnsiString(nkFont.Info.Author, new NKStyle(ConsoleColor.White)))
+                    new AnsiString("Author:", detailTypeStyle),
+                    nkFont.Info.Author
                 ]
             );
 
         if (!string.IsNullOrEmpty(nkFont.Info.LicenseType))
             detailsRows.Add(
                 [
-                    new Text(new AnsiString("License:", new NKStyle(ConsoleColor.Cyan))),
-                    new Text(
-                        new AnsiString(nkFont.Info.LicenseType, new NKStyle(ConsoleColor.White))
-                    )
+                    new AnsiString("License:", detailTypeStyle),
+                    nkFont.Info.LicenseType
                 ]
             );
 
         if (!string.IsNullOrEmpty(nkFont.Info.LicenseFile))
             detailsRows.Add(
                 [
-                    new Text(new AnsiString("License File", new NKStyle(ConsoleColor.Cyan))),
-                    new Text(
-                        new AnsiString(nkFont.Info.LicenseFile, new NKStyle(ConsoleColor.White))
-                    )
+                    new AnsiString("License File:", detailTypeStyle),
+                    nkFont.Info.LicenseFile
                 ]
             );
 
         foreach (var (k, v) in nkFont.Info.Metadata)
             detailsRows.Add(
                 [
-                    new Text(new AnsiString(k, new NKStyle(ConsoleColor.Cyan))),
-                    new Text(new AnsiString(v, new NKStyle(ConsoleColor.White)))
+                    new AnsiString(k, detailTypeStyle),
+                    v
                 ]
             );
 
-        detailsRows.Add(
+        detailsRows.AddRange(
             [
-                new Text(new AnsiString("Proportions:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        nkFont.Info.ProportionType.ToString(),
-                        new NKStyle(ConsoleColor.White)
-                    )
-                )
+                [
+                    new AnsiString("Proportions:", detailTypeStyle),
+                    nkFont.Info.ProportionType.ToString()
+                ],
+                [
+                    new AnsiString("Ligatures:", detailTypeStyle),
+                    nkFont.Info.Ligatures ? "Yes" : "No"
+                ],
+                [
+                    new AnsiString("Leading:", detailTypeStyle),
+                    nkFont.Info.Leading.ToString()
+                ],
+                [
+                    new AnsiString("Letter Spacing:", detailTypeStyle),
+                    nkFont.Info.LetterSpacing.ToString()
+                ],
+                [
+                    new AnsiString("Letter Spacing:", detailTypeStyle),
+                    nkFont.Info.LetterSpacing.ToString()
+                ],
+                [
+                    new AnsiString("Word Spacing:", detailTypeStyle),
+                    nkFont.Info.WordSpacing.ToString()
+                ],
+                [
+                    new AnsiString("Total Glyphs:", detailTypeStyle),
+                    nkFont.Glyphs.Count.ToString()
+                ]
             ]
         );
 
-        detailsRows.Add(
-            [
-                new Text(new AnsiString("Ligatures:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        nkFont.Info.Ligatures ? "Yes" : "No",
-                        new NKStyle(ConsoleColor.White)
-                    )
-                )
-            ]
-        );
-
-        detailsRows.Add(
-            [
-                new Text(new AnsiString("Leading:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(nkFont.Info.Leading.ToString(), new NKStyle(ConsoleColor.White))
-                )
-            ]
-        );
-
-        detailsRows.Add(
-            [
-                new Text(new AnsiString("Letter Spacing:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        nkFont.Info.LetterSpacing.ToString(),
-                        new NKStyle(ConsoleColor.White)
-                    )
-                )
-            ]
-        );
-
-        detailsRows.Add(
-            [
-                new Text(new AnsiString("Word Spacing:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        nkFont.Info.WordSpacing.ToString(),
-                        new NKStyle(ConsoleColor.White)
-                    )
-                )
-            ]
-        );
-
-        detailsRows.Add(
-            [
-                new Text(new AnsiString("Total Glyphs:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        nkFont.Glyphs.Count.ToString(),
-                        new NKStyle(ConsoleColor.Green, styles: NKTextStyles.BOLD)
-                    )
-                )
-            ]
-        );
-
-        // var detailsTable = new Table(null, detailsRows, NKTableStyle.GetNormal(features: NKTableStyle.Features.VERTICAL_ELEMENT_SEPARATOR));
         var detailsTable = new Table(
             null,
             detailsRows,
             NKTableStyle.GetBorderless(),
-            columnAlignments: [HorizontalAlign.RIGHT, HorizontalAlign.LEFT]
+            columnAlignments: [RIGHT, LEFT]
         );
 
         NKWidgets.Render(detailsTable);
-        System.Console.WriteLine();
+        NKConsole.WriteLine();
 
         glyphs:
 
         if (skipGlyphs)
             return;
 
-        // Print Table Header
-        NKConsole.WriteLine("Glyphs Defined in Font:", new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine("───────────────────────", ConsoleColor.DarkYellow);
-        System.Console.WriteLine();
-
-        var glyphHeaders = new IElement[] {
-            new Text(new AnsiString("SYMBOL",   new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("TYPE",     new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("SIZE",     new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("BASELINE", new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD))),
-            new Text(new AnsiString("STYLES",   new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD)))
+        var glyphHeaders = new Text[] {
+            new AnsiString("Symbol",    new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("Type",      new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("  W x H  ", new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("Baseline",  new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD)),
+            new AnsiString("Styles",    new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD))
         };
 
         var sortedGlyphs = nkFont.Glyphs
             .OrderBy(g => g.Key.IsLigature)
-            .ThenBy(g => g.Key.IsSimple ? ((int)g.Key.SimpleSymbol).ToString("D5") : g.Key.LigatureSymbol)
+            .ThenBy(g => g.Key.IsSimple ? ((int)g.Key.SimpleSymbol).ToString("D5") : g.Key.LigatureSymbol, StringComparer.Ordinal)
             .ToList();
 
         var glyphRows = new IReadOnlyList<IElement>[sortedGlyphs.Count];
@@ -1053,27 +1060,42 @@ internal static class Program {
             var (symbol, glyph) = sortedGlyphs[i];
             var symStr    = symbol.IsSimple ? FormatSymbol(symbol.SimpleSymbol) : FormatLigature(symbol.LigatureSymbol);
             var typeStr   = symbol.IsSimple ? "Simple" : "Ligature";
-            var sizeStr   = $"{glyph.Width}x{glyph.Height}";
             var baseStr   = glyph.BaselineOffset.ToString();
             var stylesStr = symbol.Styles.Styles == NKTextStyles.NONE ? "None" : symbol.Styles.Styles.ToString();
 
             glyphRows[i] = [
-                new Text(new AnsiString(symStr,    new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD))),
-                new Text(new AnsiString(typeStr,   new NKStyle(symbol.IsSimple ? ConsoleColor.White : ConsoleColor.Cyan))),
-                new Text(new AnsiString(sizeStr,   new NKStyle(ConsoleColor.Green))),
-                new Text(new AnsiString(baseStr,   new NKStyle(ConsoleColor.Magenta))),
-                new Text(new AnsiString(stylesStr, new NKStyle(symbol.Styles.Styles == NKTextStyles.NONE ? ConsoleColor.DarkGray : ConsoleColor.Blue)))
+                new Text(new AnsiString(symStr, new NKStyle(ConsoleColor.Magenta, styles: NKTextStyles.BOLD))),
+                new Text(new AnsiString(typeStr)),
+                new Flex(
+                    new IElement[] {
+                        new Text(glyph.Width.ToAnsiString()),
+                        new Text(
+                            "x".ToAnsiString(),
+                            sizing: new Sizing(Dimension.Chars(3), Dimension.Chars(1)),
+                            textAlign: new NKAlign(CENTER, VerticalAlign.TOP)
+                        ),
+                        new Text(glyph.Height.ToAnsiString())
+                    },
+                    FlexDirection.ROW,
+                    JustifyContent.SPACE_BETWEEN,
+                    FlexAlign.STRETCH
+                ),
+                new Text(new AnsiString(baseStr)),
+                new Text(new AnsiString(stylesStr, new NKStyle(symbol.Styles.Styles == NKTextStyles.NONE ? ConsoleColor.DarkGray : ConsoleColor.Cyan)))
             ];
         }
 
         var glyphsTable = new Table(
             glyphHeaders,
             glyphRows,
-            NKTableStyle.GetMinimal()
+            NKTableStyle.GetAscii(features: NKTableStyle.Features.HEADER_SEPARATOR),
+            columnAlignments: [RIGHT, LEFT, CENTER, RIGHT, RIGHT],
+            cellPadding: new Spacing(0, 2)
         );
 
+        NKConsole.WriteLine();
         NKWidgets.Render(glyphsTable);
-        System.Console.WriteLine();
+        NKConsole.WriteLine();
     }
 
     private static void HandleInspectGlyph(string fontKey, string glyphInput, bool skipMeta = false, bool skipGlyph = false) {
@@ -1091,7 +1113,7 @@ internal static class Program {
             return;
         }
 
-        System.Console.WriteLine();
+        NKConsole.WriteLine();
 
         // Search for the glyph in the font
         NKGlyphSymbol? matchedSymbol = null;
@@ -1101,23 +1123,31 @@ internal static class Program {
         var isSimpleSearch  = false;
         var normalizedInput = glyphInput.Trim();
 
-        if (normalizedInput.Equals("[space]", StringComparison.OrdinalIgnoreCase) || normalizedInput.Equals("space", StringComparison.OrdinalIgnoreCase)) {
+        if (normalizedInput.Equals("[space]", StringComparison.OrdinalIgnoreCase) ||
+            normalizedInput.Equals("space",   StringComparison.OrdinalIgnoreCase)
+        ) {
             searchChar     = ' ';
             isSimpleSearch = true;
         }
-        else if (normalizedInput.Equals("[tab]", StringComparison.OrdinalIgnoreCase) ||
-            normalizedInput.Equals("tab",        StringComparison.OrdinalIgnoreCase)) {
+        else if (
+            normalizedInput.Equals("[tab]", StringComparison.OrdinalIgnoreCase) ||
+            normalizedInput.Equals("tab",   StringComparison.OrdinalIgnoreCase)
+        ) {
             searchChar     = '\t';
             isSimpleSearch = true;
         }
-        else if (normalizedInput.Equals("[newline]", StringComparison.OrdinalIgnoreCase) ||
-            normalizedInput.Equals("newline",        StringComparison.OrdinalIgnoreCase)) {
+        else if (
+            normalizedInput.Equals("[newline]", StringComparison.OrdinalIgnoreCase) ||
+            normalizedInput.Equals("newline",   StringComparison.OrdinalIgnoreCase)
+        ) {
             searchChar     = '\n';
             isSimpleSearch = true;
         }
-        else if (normalizedInput.Equals("[return]", StringComparison.OrdinalIgnoreCase) ||
-            normalizedInput.Equals("return",        StringComparison.OrdinalIgnoreCase) ||
-            normalizedInput.Equals("cr",            StringComparison.OrdinalIgnoreCase)) {
+        else if (
+            normalizedInput.Equals("[return]", StringComparison.OrdinalIgnoreCase) ||
+            normalizedInput.Equals("return",   StringComparison.OrdinalIgnoreCase) ||
+            normalizedInput.Equals("cr",       StringComparison.OrdinalIgnoreCase)
+        ) {
             searchChar     = '\r';
             isSimpleSearch = true;
         }
@@ -1128,7 +1158,8 @@ internal static class Program {
 
         foreach (var (sym, value) in nkFont.Glyphs) {
             if ((!isSimpleSearch || !sym.IsSimple || sym.SimpleSymbol != searchChar) &&
-                (!sym.IsLigature || !sym.LigatureSymbol.Equals(glyphInput, StringComparison.Ordinal)))
+                (!sym.IsLigature || !sym.LigatureSymbol.Equals(glyphInput, StringComparison.Ordinal))
+            )
                 continue;
 
             matchedSymbol = sym;
@@ -1139,14 +1170,17 @@ internal static class Program {
 
         // If not found yet and not exactly matched, try case-insensitive ligature search
         if (matchedGlyph == null)
-            foreach (var kvp in nkFont.Glyphs) {
-                var sym = kvp.Key;
-
-                if (!sym.IsLigature || !sym.LigatureSymbol.Equals(glyphInput, StringComparison.OrdinalIgnoreCase))
+            foreach (var (sym, value) in nkFont.Glyphs) {
+                if (!sym.IsLigature ||
+                    !sym.LigatureSymbol.Equals(
+                        glyphInput,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                     continue;
 
                 matchedSymbol = sym;
-                matchedGlyph  = kvp.Value;
+                matchedGlyph  = value;
 
                 break;
             }
@@ -1160,11 +1194,6 @@ internal static class Program {
         if (skipMeta)
             goto Glyph;
 
-        // Print Glyph Metadata
-        NKConsole.WriteLine("Glyph Details:", new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine("──────────────", ConsoleColor.DarkYellow);
-        System.Console.WriteLine();
-
         var symStr = matchedSymbol.Value.IsSimple
             ? FormatSymbol(matchedSymbol.Value.SimpleSymbol)
             : FormatLigature(matchedSymbol.Value.LigatureSymbol);
@@ -1177,68 +1206,32 @@ internal static class Program {
             ? string.Join(", ", matchedGlyph.AlignPoints.Select(p => $"'{p.Character}' at {p.Position.X},{p.Position.Y}"))
             : "None";
 
+        var metaHeaderStyle = new NKStyle(NKConsoleColor.WHITE, styles: NKTextStyles.BOLD);
+
         var metaRows = new List<IReadOnlyList<IElement>> {
-            new IElement[] {
-                new Text(new AnsiString("Symbol:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        symStr,
-                        new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD)
-                    )
-                )
+            new Text[] {
+                new AnsiString("Symbol:", metaHeaderStyle),
+                symStr
             },
-            new IElement[] {
-                new Text(new AnsiString("Type:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        matchedSymbol.Value.IsSimple ? "Simple" : "Ligature",
-                        new NKStyle(ConsoleColor.White)
-                    )
-                )
+            new Text[] {
+                new AnsiString("Type:", metaHeaderStyle),
+                matchedSymbol.Value.IsSimple ? "Simple" : "Ligature"
             },
-            new IElement[] {
-                new Text(new AnsiString("Dimensions:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        $"{matchedGlyph.Width}x{matchedGlyph.Height}",
-                        new NKStyle(ConsoleColor.Green)
-                    )
-                )
+            new Text[] {
+                new AnsiString("Dimensions:", metaHeaderStyle),
+                $"{matchedGlyph.Width}x{matchedGlyph.Height}"
             },
-            new IElement[] {
-                new Text(new AnsiString("Baseline Offset:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        matchedGlyph.BaselineOffset.ToString(),
-                        new NKStyle(ConsoleColor.Magenta)
-                    )
-                )
+            new Text[] {
+                new AnsiString("Baseline Offset:", metaHeaderStyle),
+                matchedGlyph.BaselineOffset.ToString()
             },
-            new IElement[] {
-                new Text(new AnsiString("Styles:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        stylesStr,
-                        new NKStyle(
-                            matchedSymbol.Value.Styles.Styles == NKTextStyles.NONE
-                                ? ConsoleColor.DarkGray
-                                : ConsoleColor.Blue
-                        )
-                    )
-                )
+            new Text[] {
+                new AnsiString("Styles:", metaHeaderStyle),
+                stylesStr
             },
-            new IElement[] {
-                new Text(new AnsiString("Align Points:", new NKStyle(ConsoleColor.Cyan))),
-                new Text(
-                    new AnsiString(
-                        alignPointsStr,
-                        new NKStyle(
-                            matchedGlyph.AlignPoints.Count != 0
-                                ? ConsoleColor.White
-                                : ConsoleColor.DarkGray
-                        )
-                    )
-                )
+            new Text[] {
+                new AnsiString("Align Points:", metaHeaderStyle),
+                alignPointsStr
             }
         };
 
@@ -1247,7 +1240,7 @@ internal static class Program {
             null,
             metaRows,
             NKTableStyle.GetBorderless(),
-            columnAlignments: [HorizontalAlign.RIGHT, HorizontalAlign.LEFT]
+            columnAlignments: [RIGHT, LEFT]
         );
 
         NKWidgets.Render(metaTable);
@@ -1259,9 +1252,6 @@ internal static class Program {
             return;
 
         // Visual Representation
-        NKConsole.WriteLine("Visual Representation:", new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine("──────────────────────", ConsoleColor.DarkYellow);
-        System.Console.WriteLine();
 
         var baselineY   = matchedGlyph.Height + matchedGlyph.BaselineOffset - 1;
         var rowElements = new List<IElement>();
@@ -1273,9 +1263,21 @@ internal static class Program {
                 var cell = matchedGlyph.Glyph[x, y];
 
                 switch (cell.Type) {
-                    case GlyphCellType.BACKGROUND: cells.Add(new AnsiChar('·',            new NKStyle(ConsoleColor.DarkGray))); break;
-                    case GlyphCellType.FOREGROUND: cells.Add(new AnsiChar('·',            new NKStyle(ConsoleColor.Blue))); break;
-                    case GlyphCellType.CHARACTER:  cells.Add(new AnsiChar(cell.Character, new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD))); break;
+                    case GlyphCellType.BACKGROUND: {
+                        cells.Add(new AnsiChar('·', new NKStyle(NKConsoleColor.DARK_GRAY)));
+
+                        break;
+                    }
+                    case GlyphCellType.FOREGROUND: {
+                        cells.Add(new AnsiChar('·', new NKStyle(NKConsoleColor.BLUE)));
+
+                        break;
+                    }
+                    case GlyphCellType.CHARACTER: {
+                        cells.Add(new AnsiChar(cell.Character, new NKStyle(NKConsoleColor.MAGENTA, styles: NKTextStyles.BOLD)));
+
+                        break;
+                    }
                 }
             }
 
@@ -1284,7 +1286,7 @@ internal static class Program {
                 cells.Add(new AnsiChar(' ', NKStyle.Default));
 
                 foreach (var ch in "<-- Baseline")
-                    cells.Add(new AnsiChar(ch, new NKStyle(ConsoleColor.Magenta, styles: NKTextStyles.BOLD)));
+                    cells.Add(new AnsiChar(ch, new NKStyle(styles: NKTextStyles.BOLD)));
             }
 
             rowElements.Add(new Text(new AnsiString(cells)));
@@ -1292,7 +1294,7 @@ internal static class Program {
 
         // var visualBorder = new Border(
         //     element: new Flex(direction: FlexDirection.COLUMN, children: rowElements.ToArray()),
-        //     style: NKBorderStyle.GetRounded(),
+        //     style: NKBorderStyle.GetNormal(),
         //     padding: new Spacing(horizontal: Dimension.Chars(1), vertical: Dimension.Chars(0))
         // );
 
@@ -1472,17 +1474,19 @@ internal static class Program {
         foreach (var c in candidates) {
             var path = Path.Combine(FONTS_STORAGE_DIR, c);
 
-            if (File.Exists(path))
-                try {
-                    File.Delete(path);
-                    PrintSuccess($"Successfully removed '{c}' from internal storage.");
-                    deleted = true;
-                }
-                catch (Exception ex) {
-                    PrintError($"Failed to delete '{c}': {ex.Message}");
+            if (!File.Exists(path))
+                continue;
 
-                    return;
-                }
+            try {
+                File.Delete(path);
+                PrintSuccess($"Successfully removed '{c}' from internal storage.");
+                deleted = true;
+            }
+            catch (Exception ex) {
+                PrintError($"Failed to delete '{c}': {ex.Message}");
+
+                return;
+            }
         }
 
         if (!deleted)
@@ -1535,22 +1539,18 @@ internal static class Program {
     }
 
     private static void PrintError(string msg) {
-        NKConsole.Write("[ERROR] ", new NKStyle(ConsoleColor.Red, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine(msg, ConsoleColor.Red);
+        NKConsole.WriteLine(msg, NKConsoleColor.DARK_RED);
     }
 
     private static void PrintSuccess(string msg) {
-        NKConsole.Write("[SUCCESS] ", new NKStyle(ConsoleColor.Green, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine(msg, ConsoleColor.Green);
-    }
-
-    private static void PrintInfo(string msg) {
-        NKConsole.Write("[INFO] ", new NKStyle(ConsoleColor.Cyan, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine(msg, ConsoleColor.Cyan);
+        NKConsole.WriteLine(msg, NKConsoleColor.GREEN);
     }
 
     private static void PrintWarning(string msg) {
-        NKConsole.Write("[WARNING] ", new NKStyle(ConsoleColor.Yellow, styles: NKTextStyles.BOLD));
-        NKConsole.WriteLine(msg, ConsoleColor.Yellow);
+        NKConsole.WriteLine(msg, NKConsoleColor.YELLOW);
+    }
+
+    private static void PrintInfo(string msg) {
+        NKConsole.WriteLine(msg);
     }
 }

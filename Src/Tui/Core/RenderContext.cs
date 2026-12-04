@@ -109,6 +109,14 @@ public class RenderContext : ICharDrawer {
     }
 
     /// <summary>
+    ///     Gets or sets the active OSC 8 hyperlink URL applied to drawn cells.
+    /// </summary>
+    public string? CurrentLinkUrl {
+        get => _current.LinkUrl;
+        set => _current = _current with { LinkUrl = value };
+    }
+
+    /// <summary>
     ///     Gets or sets the active hit map used to record interactive spatial regions during the
     ///     render pass.
     /// </summary>
@@ -180,7 +188,8 @@ public class RenderContext : ICharDrawer {
         NKStyle? style         = null,
         bool?    allowOverflow = null,
         Rect2D?  contextArea   = null,
-        bool     intersectClip = true
+        bool     intersectClip = true,
+        string?  linkUrl       = null
     ) {
         var scope = Save();
 
@@ -204,7 +213,8 @@ public class RenderContext : ICharDrawer {
             zIndex ?? _current.ZIndex,
             style.HasValue ? _current.Style.With(style.Value) : _current.Style,
             allowOverflow ?? _current.AllowOverflow,
-            newContextArea
+            newContextArea,
+            linkUrl ?? _current.LinkUrl
         );
 
         return scope;
@@ -343,12 +353,23 @@ public class RenderContext : ICharDrawer {
     }
 
     /// <summary>
+    ///     Pushes an OSC 8 hyperlink URL scope onto the render state stack.
+    /// </summary>
+    /// <param name="url">The hyperlink URL to apply, or <c>null</c> to clear any inherited link.</param>
+    public RenderScope PushLink(string? url) {
+        var scope = Save();
+        _current = _current with { LinkUrl = url };
+
+        return scope;
+    }
+
+    /// <summary>
     ///     Pushes a global scope (Origin = (0,0), Clip = null, AllowOverflow = true) for
     ///     unconstrained canvas drawing.
     /// </summary>
     public RenderScope PushGlobal() {
         var scope = Save();
-        _current = _current with { Origin = Point2D.Zero, Clip = null, AllowOverflow = true };
+        _current = _current with { Origin = Point2D.Zero, Clip = null, AllowOverflow = true, Style = default, LinkUrl = null };
 
         return scope;
     }
@@ -378,7 +399,8 @@ public class RenderContext : ICharDrawer {
             zIndex,
             _current.Style,
             allowOverflow,
-            globalContent
+            globalContent,
+            _current.LinkUrl
         );
 
         return scope;
@@ -395,6 +417,7 @@ public class RenderContext : ICharDrawer {
     public RenderScope WithForeground(NKColor     color)      => PushForeground(color);
     public RenderScope WithBackground(NKColor     color)      => PushBackground(color);
     public RenderScope WithTextStyle(NKTextStyles textStyles) => PushTextStyle(textStyles);
+    public RenderScope WithLink(string?           url)        => PushLink(url);
     public RenderScope WithUnclipped()                        => PushUnclipped();
     public RenderScope WithOverflow(bool allow = true)        => AllowOverflowScope(allow);
     public RenderScope WithGlobal()                           => PushGlobal();
@@ -574,12 +597,78 @@ public class RenderContext : ICharDrawer {
         if (!IsCanvasPointVisible(cx, cy))
             return;
 
-        var style = _current.Style.With(c.Style);
-        _canvas.Draw(new AnsiChar(c.Char, style), cx, cy, _current.ZIndex + z);
+        var style = ApplyCurrentStyle(c.Style);
+        var link  = _current.LinkUrl;
+
+        if (string.IsNullOrEmpty(link))
+            _canvas.Draw(new AnsiChar(c.Char, style), cx, cy, _current.ZIndex + z);
+        else
+            _canvas.Draw(new AnsiChar(c.Char, style), cx, cy, _current.ZIndex + z, link);
     }
 
     public void Draw(AnsiString str, int xOffset, int yOffset, int z) {
-        _canvas.Draw(str, _current.Origin.X + xOffset, _current.Origin.Y + yOffset, _current.ZIndex + z);
+        var ambientStyle = _current.Style != NKStyle.Default ? (NKStyle?)_current.Style : null;
+        var link         = _current.LinkUrl;
+
+        if (_current.AllowOverflow || !_current.Clip.HasValue) {
+            if (string.IsNullOrEmpty(link))
+                _canvas.Draw(str, _current.Origin.X + xOffset, _current.Origin.Y + yOffset, _current.ZIndex + z, ambientStyle);
+            else
+                _canvas.Draw(str, _current.Origin.X + xOffset, _current.Origin.Y + yOffset, _current.ZIndex + z, ambientStyle, link);
+
+            return;
+        }
+
+        if (AnsiString.IsNullOrEmpty(str))
+            return;
+
+        var clip = GetEffectiveClip();
+
+        if (clip.HigherX <= clip.LowerX || clip.HigherY <= clip.LowerY)
+            return;
+
+        var gx = _current.Origin.X + xOffset;
+        var gy = _current.Origin.Y + yOffset;
+        var gz = _current.ZIndex   + z;
+
+        if (!str.Contains('\n')) {
+            DrawClippedSingleLineString(str, gx, gy, gz, clip, ambientStyle, link);
+        }
+        else {
+            var lines = str.Split('\n');
+
+            for (var i = 0; i < lines.Length; i++)
+                DrawClippedSingleLineString(lines[i], gx, gy + i, gz, clip, ambientStyle, link);
+        }
+    }
+
+    private void DrawClippedSingleLineString(AnsiString line, int gx, int gy, int gz, Rect2D clip, NKStyle? ambientStyle, string? linkUrl) {
+        if (AnsiString.IsNullOrEmpty(line))
+            return;
+
+        if (gy < clip.LowerY || gy >= clip.HigherY)
+            return;
+
+        if (gx + line.Length <= clip.LowerX || gx >= clip.HigherX)
+            return;
+
+        var visibleLeft   = Math.Max(gx, clip.LowerX);
+        var visibleRight  = Math.Min(gx + line.Length, clip.HigherX);
+        var visibleLength = visibleRight - visibleLeft;
+
+        if (visibleLength <= 0)
+            return;
+
+        var startCol = visibleLeft - gx;
+
+        var slice = startCol == 0 && visibleLength == line.Length
+            ? line
+            : line.Substring(startCol, visibleLength);
+
+        if (string.IsNullOrEmpty(linkUrl))
+            _canvas.Draw(slice, visibleLeft, gy, gz, ambientStyle);
+        else
+            _canvas.Draw(slice, visibleLeft, gy, gz, ambientStyle, linkUrl);
     }
 
     public void Draw(SKImage image, int xOffset, int yOffset, int xSize, int ySize, int zLayer, SKSamplingOptions samplingOptions = default) {
@@ -587,16 +676,199 @@ public class RenderContext : ICharDrawer {
     }
 
     public void DrawVerticalLine(AnsiChar c, int x, int yOffset, int length, int z) {
-        _canvas.DrawVerticalLine(c, _current.Origin.X + x, _current.Origin.Y + yOffset, length, _current.ZIndex + z);
+        var style = ApplyCurrentStyle(c.Style);
+        var link  = _current.LinkUrl;
+
+        if (_current.AllowOverflow || !_current.Clip.HasValue) {
+            if (string.IsNullOrEmpty(link))
+                _canvas.DrawVerticalLine(new AnsiChar(c.Char, style), _current.Origin.X + x, _current.Origin.Y + yOffset, length, _current.ZIndex + z);
+            else
+                _canvas.DrawVerticalLine(new AnsiChar(c.Char, style), _current.Origin.X + x, _current.Origin.Y + yOffset, length, _current.ZIndex + z, link);
+
+            return;
+        }
+
+        var clip = GetEffectiveClip();
+        var gx   = _current.Origin.X + x;
+
+        if (gx < clip.LowerX || gx >= clip.HigherX)
+            return;
+
+        var gy = _current.Origin.Y + yOffset;
+
+        if (gy + length <= clip.LowerY || gy >= clip.HigherY)
+            return;
+
+        var visibleTop    = Math.Max(gy, clip.LowerY);
+        var visibleBottom = Math.Min(gy + length, clip.HigherY);
+        var visibleLength = visibleBottom - visibleTop;
+
+        if (visibleLength <= 0)
+            return;
+
+        if (string.IsNullOrEmpty(link))
+            _canvas.DrawVerticalLine(new AnsiChar(c.Char, style), gx, visibleTop, visibleLength, _current.ZIndex + z);
+        else
+            _canvas.DrawVerticalLine(new AnsiChar(c.Char, style), gx, visibleTop, visibleLength, _current.ZIndex + z, link);
     }
 
     public void DrawHorizontalLine(AnsiChar c, int xOffset, int y, int length, int z) {
-        _canvas.DrawHorizontalLine(c, _current.Origin.X + xOffset, _current.Origin.Y + y, length, _current.ZIndex + z);
+        var style = ApplyCurrentStyle(c.Style);
+        var link  = _current.LinkUrl;
+
+        if (_current.AllowOverflow || !_current.Clip.HasValue) {
+            if (string.IsNullOrEmpty(link))
+                _canvas.DrawHorizontalLine(new AnsiChar(c.Char, style), _current.Origin.X + xOffset, _current.Origin.Y + y, length, _current.ZIndex + z);
+            else
+                _canvas.DrawHorizontalLine(new AnsiChar(c.Char, style), _current.Origin.X + xOffset, _current.Origin.Y + y, length, _current.ZIndex + z, link);
+
+            return;
+        }
+
+        var clip = GetEffectiveClip();
+        var gy   = _current.Origin.Y + y;
+
+        if (gy < clip.LowerY || gy >= clip.HigherY)
+            return;
+
+        var gx = _current.Origin.X + xOffset;
+
+        if (gx + length <= clip.LowerX || gx >= clip.HigherX)
+            return;
+
+        var visibleLeft   = Math.Max(gx, clip.LowerX);
+        var visibleRight  = Math.Min(gx + length, clip.HigherX);
+        var visibleLength = visibleRight - visibleLeft;
+
+        if (visibleLength <= 0)
+            return;
+
+        if (string.IsNullOrEmpty(link))
+            _canvas.DrawHorizontalLine(new AnsiChar(c.Char, style), visibleLeft, gy, visibleLength, _current.ZIndex + z);
+        else
+            _canvas.DrawHorizontalLine(new AnsiChar(c.Char, style), visibleLeft, gy, visibleLength, _current.ZIndex + z, link);
     }
 
     public void DrawRect(AnsiChar c, int xOffset, int yOffset, int width, int height, int z) {
-        _canvas.DrawRect(c, _current.Origin.X + xOffset, _current.Origin.Y + yOffset, width, height, _current.ZIndex + z);
+        var style = ApplyCurrentStyle(c.Style);
+        var link  = _current.LinkUrl;
+
+        if (_current.AllowOverflow || !_current.Clip.HasValue) {
+            if (string.IsNullOrEmpty(link))
+                _canvas.DrawRect(new AnsiChar(c.Char, style), _current.Origin.X + xOffset, _current.Origin.Y + yOffset, width, height, _current.ZIndex + z);
+            else
+                _canvas.DrawRect(new AnsiChar(c.Char, style), _current.Origin.X + xOffset, _current.Origin.Y + yOffset, width, height, _current.ZIndex + z, link);
+
+            return;
+        }
+
+        var clip = GetEffectiveClip();
+        var gx   = _current.Origin.X + xOffset;
+        var gy   = _current.Origin.Y + yOffset;
+
+        var rect    = new Rect2D(gx, gy, gx + width, gy + height);
+        var clipped = IntersectAreas(rect, clip);
+
+        if (clipped.HigherX <= clipped.LowerX || clipped.HigherY <= clipped.LowerY)
+            return;
+
+        if (string.IsNullOrEmpty(link))
+            _canvas.DrawRect(new AnsiChar(c.Char, style), clipped.LowerX, clipped.LowerY, clipped.HigherX - clipped.LowerX, clipped.HigherY - clipped.LowerY, _current.ZIndex + z);
+        else
+            _canvas.DrawRect(new AnsiChar(c.Char, style), clipped.LowerX, clipped.LowerY, clipped.HigherX - clipped.LowerX, clipped.HigherY - clipped.LowerY, _current.ZIndex + z, link);
     }
+
+    /// <summary>
+    ///     Applies a non-destructive dimming, fader, dither, or solid backdrop effect to an area
+    ///     of the canvas.
+    ///     If <paramref name="area" /> is null, the entire canvas bounds are used.
+    /// </summary>
+    /// <param name="area">
+    ///     The rectangular area to dim. If null, targets the entire canvas. If
+    ///     provided, translated by current Origin and clipped if clipping is enabled.
+    /// </param>
+    /// <param name="factor">
+    ///     Luminance multiplier between 0.0 (fully scrim) and 1.0 (unaltered).
+    ///     Defaults to 0.35f.
+    /// </param>
+    /// <param name="scrimColor">
+    ///     Target tint or blend color (typically dark background). Defaults
+    ///     to dark slate/black.
+    /// </param>
+    /// <param name="effect">Backdrop effect type (<see cref="PopupBackdropEffect" />).</param>
+    /// <param name="ditherChar">
+    ///     Character used when <paramref name="effect" /> is
+    ///     <see cref="PopupBackdropEffect.DITHER" />.
+    /// </param>
+    /// <param name="dimPaletteAsRgb">
+    ///     Whether to query/resolve palette colors to RGB and scale them
+    ///     smoothly in TrueColor.
+    /// </param>
+    public void Dim(
+        Rect2D?             area            = null,
+        float               factor          = 0.35f,
+        NKColor?            scrimColor      = null,
+        PopupBackdropEffect effect          = PopupBackdropEffect.DIM,
+        char                ditherChar      = '░',
+        bool                dimPaletteAsRgb = true
+    ) {
+        if (effect == PopupBackdropEffect.NONE)
+            return;
+
+        Rect2D target;
+
+        if (area.HasValue) {
+            var a   = area.Value;
+            var gx1 = _current.Origin.X + a.LowerX;
+            var gy1 = _current.Origin.Y + a.LowerY;
+            var gx2 = _current.Origin.X + a.HigherX;
+            var gy2 = _current.Origin.Y + a.HigherY;
+            target = new Rect2D(gx1, gy1, gx2, gy2);
+
+            if (_current is { AllowOverflow: false, Clip: not null }) {
+                target = IntersectAreas(target, GetEffectiveClip());
+
+                if (target.HigherX <= target.LowerX || target.HigherY <= target.LowerY)
+                    return;
+            }
+        }
+        else {
+            target = CanvasBounds;
+
+            if (_current is { AllowOverflow: false, Clip: not null }) {
+                target = IntersectAreas(target, GetEffectiveClip());
+
+                if (target.HigherX <= target.LowerX || target.HigherY <= target.LowerY)
+                    return;
+            }
+        }
+
+        _canvas.Dim(target, factor, scrimColor, effect, ditherChar, dimPaletteAsRgb);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static NKStyle ApplyAmbientStyle(NKStyle ambient, NKStyle style) {
+        if (ambient == NKStyle.Default)
+            return style;
+
+        if (style == NKStyle.Default)
+            return ambient;
+
+        var effectiveF = style.FColor.IsDefault && ambient.FColor is { IsDefault: false, IsInherit: false }
+            ? NKColor.Inherit
+            : style.FColor;
+
+        var effectiveB = style.BColor.IsDefault && !ambient.BColor.IsInherit
+            ? NKColor.Inherit
+            : style.BColor;
+
+        var effective = style with { FColor = effectiveF, BColor = effectiveB };
+
+        return ambient.With(effective);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private NKStyle ApplyCurrentStyle(NKStyle style) => ApplyAmbientStyle(_current.Style, style);
 
     public void Clean() {
         _canvas.Clean();

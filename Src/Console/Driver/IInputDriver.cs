@@ -10,20 +10,23 @@ using NeoKolors.Console.Ansi;
 namespace NeoKolors.Console;
 
 /// <summary>
-///     Defines an interface that represents an input driver for processing console input events.
+///     Defines an interface that represents an input driver for processing console input
+///     events.
 /// </summary>
 public interface IInputDriver<TConfig> : IInputDriver where TConfig : InputDriverConfig {
     public new TConfig Config { get; set; }
 
     InputDriverConfig IInputDriver.Config {
         get => Config;
-        set => Config = value as TConfig
-            ?? throw new InvalidCastException($"Config must be of type {typeof(TConfig).FullName}");
+        set =>
+            Config = value as TConfig
+                ?? throw new InvalidCastException($"Config must be of type {typeof(TConfig).FullName}");
     }
 }
 
 /// <summary>
-///     Defines an interface that represents an input driver for processing console input events.
+///     Defines an interface that represents an input driver for processing console input
+///     events.
 /// </summary>
 [IndirectImpl(typeof(IInputDriver<>))]
 public interface IInputDriver : IDisposable {

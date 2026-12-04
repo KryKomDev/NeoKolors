@@ -145,7 +145,7 @@ IElement BuildUi() {
             children: new IElement[] { titleText, statusText, quitNotice },
             sizing: new Sizing(Dimension.Auto, Dimension.Chars(1))
         ),
-        style: NKBorderStyle.GetRounded()
+        style: NKBorderStyle.GetNormal()
     );
 
     // Tab Navigation Buttons
@@ -229,7 +229,7 @@ IElement BuildUi() {
                     new NKStyle(textColor: NKColor.Cyan)
                 ))
             ),
-            style: NKBorderStyle.GetRounded(),
+            style: NKBorderStyle.GetNormal(),
             padding: new Spacing(Dimension.Chars(0), Dimension.Chars(1))
         )
         .OnScroll(
@@ -262,7 +262,7 @@ IElement BuildUi() {
                 exitBtn
             }
         ),
-        style: NKBorderStyle.GetRounded()
+        style: NKBorderStyle.GetNormal()
     );
 
     // Right Content Area based on current tab
@@ -294,7 +294,7 @@ IElement BuildUi() {
                     table
                 }
             ),
-            style: NKBorderStyle.GetRounded()
+            style: NKBorderStyle.GetNormal()
         );
     }
     else if (tab == 2) {
@@ -344,7 +344,7 @@ IElement BuildUi() {
                     arrowList
                 }
             ),
-            style: NKBorderStyle.GetRounded()
+            style: NKBorderStyle.GetNormal()
         );
     }
     else {
@@ -363,7 +363,7 @@ IElement BuildUi() {
                     new Text(new AnsiString("  • Coordinated by the new AppLifecycle framework (Host, AppView, Throttled Loop)"))
                 }
             ),
-            style: NKBorderStyle.GetRounded()
+            style: NKBorderStyle.GetNormal()
         );
 
         var diagCard = new Border(
@@ -379,7 +379,7 @@ IElement BuildUi() {
                     new Text((Func<AnsiString>)(() => new AnsiString($"Target FrameRate: {loopStrategy.ActiveFps} FPS",                       new NKStyle(textColor: NKColor.White))))
                 }
             ),
-            style: NKBorderStyle.GetRounded()
+            style: NKBorderStyle.GetNormal()
         );
 
         contentPanel = new Flex(

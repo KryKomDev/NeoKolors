@@ -43,23 +43,30 @@ at runtime:
 
 ---
 
-## 4. Helper Static Methods
+## 4. 2D Array Helpers (`NeoKolors.Extensions.Enumerable`)
 
-The non-generic `List2D` class provides static array manipulation methods:
+In addition to `Metriks.List2D<T>`, `NeoKolors.Extensions.Enumerable` provides high-performance
+extension methods directly on standard `T[,]` multidimensional arrays:
 
 ### Array Resizing
 
 ```csharp
+using NeoKolors.Extensions;
+
 // Resizes a 2D array while preserving existing content where possible
-List2D.Resize(ref myGridArray, newWidth, newHeight);
+char[,] resized = myGridArray.Resize(newWidth, newHeight, fill: ' ');
 ```
 
 ### Array Filling
 
-- **`Fill<T>(T[,] array, T value)`**: Fills all cells in the grid with a specified value.
-- **`SafeFill<T>(T[,] array, T value, int xStart, int yStart, int xEnd, int yEnd)`**: Safely fills a
-  bounding region of cells, automatically clamping index coordinates to fit within the array bounds
-  to prevent out-of-range exceptions.
+- **`Fill<T>(this T[,] array, T value)`**: Fills all cells in the grid with a specified value.
+- **`FillCount<T>(this T[,] array, T value, int startX, int startY, int countX, int countY)`**:
+  Fills a rectangular region by width/height counts.
+- **`SafeFill<T>(this T[,] array, T value, int startX, int startY, int width, int height)`**: Safely
+  fills a
+  bounding region of cells, automatically clamping coordinates to fit within array bounds
+  without throwing out-of-range exceptions.
+- **`ToJagged<T>(this T[,] array)`**: Converts a 2D array into a jagged `T[][]` array.
 
 ---
 

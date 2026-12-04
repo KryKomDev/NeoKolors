@@ -52,6 +52,7 @@ class.
 * `SNAKE`: `my_variable_name`
 * `SCREAMING_SNAKE`: `MY_VARIABLE_NAME`
 * `KEBAB`: `my-variable-name`
+* `SPACED_CAMEL`: `my Variable Name`
 * `TRAIN`: `MY-VARIABLE-NAME`
 
 ### 2.2 Usage
@@ -62,19 +63,22 @@ using NeoKolors.Extensions;
 string original = "user_profile_data";
 
 // Convert snake_case to PascalCase
-string pascal = original.ToCase(NamingCase.PASCAL); // "UserProfileData"
+string pascal = original.Convert(NamingCase.SNAKE, NamingCase.PASCAL); // "UserProfileData"
 
 // Convert snake_case to kebab-case
-string kebab = original.ToCase(NamingCase.KEBAB); // "user-profile-data"
+string kebab = original.Convert(NamingCase.SNAKE, NamingCase.KEBAB); // "user-profile-data"
 ```
+
+*(Direct single-purpose conversions such as `SnakeToPascal`, `PascalToKebab`, and `ToDotCase` are
+also available on `NameConvertor`.)*
 
 ---
 
-## 3. Keyboard & Collection Extensions
+## 3. Keyboard, Character, Numeric & Collection Extensions
 
 ### 3.1 `ConsoleKeyInfo` Mapping Helpers
 
-Simplify keyboard input handling inside TUI update loops by inspecting key states:
+Simplify keyboard input handling inside TUI update loops by inspecting modifier properties:
 
 ```csharp
 using System;
@@ -82,18 +86,19 @@ using NeoKolors.Extensions;
 
 ConsoleKeyInfo keyInfo = Console.ReadKey(true);
 
-if (keyInfo.IsCtrl(ConsoleKey.C)) {
+if (keyInfo.HasCtrl && keyInfo.Key == ConsoleKey.C) {
     // Handle cancel operation
 }
 ```
 
-### 3.2 Collection Grid Translations
+### 3.2 `CharExtensions`, `Numeric` & `SpanExtensions`
 
-Provides extensions for two-dimensional structures, facilitating viewport and coordinates mapping on
-the TUI canvas:
+- **`CharExtensions`**: `IsVowel`, `IsConsonant`, `SeparateDiacritics`, `ToSpacing`, `ToCombining`,
+  `TryParseEsc`, `ToStringEsc`.
+- **`Numeric`**: `PopCount`, `Clamp`, `TopClamp`, `BottomClamp`, `Index`, `Math.DClamp`.
+- **`SpanExtensions` & `UriExtensions`**: `ReadOnlySpan<char>.Concat`, `Uri.IsLocal`.
 
-```csharp
-using NeoKolors.Extensions;
+### 3.3 2D Array & Enumerable Helpers
 
-// Index helpers for 2D grids, conversion between flattened and coordinates arrays
-```
+`NeoKolors.Extensions.Enumerable` provides `Fill`, `FillCount`, `SafeFill`, `Resize`, `ToJagged`,
+`Split`, `AllButFirst`, `FirstAndAll`, and boundary-aware `Select(...)` overloads.

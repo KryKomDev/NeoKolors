@@ -11,45 +11,44 @@ APIs.
 Terminal drivers are split cleanly into three responsibilities:
 
 1. **`IInputDriver`**: Captures raw terminal inputs (keystrokes, mouse events, window focus changes,
-   terminal resize notifications) and decodes them into strongly-typed event objects.
-2. **`IOutputDriver`**: Writes formatted string and ANSI escape sequences to the terminal, manages
-   alternate screen buffers, toggles cursor visibility, and sets mouse reporting protocols.
-3. **`IAnsiRequestDriver`**: Sends Device Attributes (DA), cursor position queries, or palette
-   queries (OSC) to the terminal and synchronously or asynchronously awaits the terminal's response
-   sequence.
+   terminal resize notifications, bracketed paste, VT query responses) and decodes them into
+   strongly-typed event objects.
+2. **`IOutputDriver`**: Writes formatted characters, spans, and strings (including ANSI escape
+   sequences) to the terminal output stream.
+3. **`IAnsiRequestDriver`**: Coordinates pending Virtual Terminal query requests (`AddRequest()`).
 
 ```mermaid
 classDiagram
     class IInputDriver {
         <<interface>>
-        +event Action~ConsoleKeyInfo~ Key
-        +event Action~MouseEventInfo~ Mouse
-        +event Action FocusIn
-        +event Action FocusOut
+        +event KeyEventHandler Key
+        +event MouseEventHandler Mouse
+        +event ResizeEventHandler Resize
+        +event PasteEventHandler Paste
+        +event FocusInEventHandler FocusIn
+        +event FocusOutEventHandler FocusOut
+        +event VTQueryResponseHandler VTQuery
         +Start()
         +Stop()
+        +RequestVTQuery(VTQuery request)
+        +GetSize() Size2D
     }
 
     class IOutputDriver {
         <<interface>>
-        +Write(string text)
-        +Flush()
-        +SetCursorPosition(int x, int y)
-        +ShowCursor(bool show)
-        +EnableAltBuffer(bool enable)
-        +SetMouseReporting(MouseReportProtocol protocol, MouseReportLevel level)
+        +Write(ReadOnlySpan~char~ value)
+        +Write(string value)
+        +WriteLine(string value)
     }
 
     class IAnsiRequestDriver {
         <<interface>>
-        +SendQuery(VTQuery query)
+        +AddRequest()
     }
 
     class LinuxInputDriver {
-        +LinuxInput NativeInput
     }
     class LinuxOutputDriver {
-        +LinuxOutput NativeOutput
     }
     class WindowsInputDriver {
     }
@@ -75,15 +74,15 @@ classDiagram
 
 ### 1. Native Linux Driver (`LinuxInputDriver` & `LinuxOutputDriver`)
 
-Designed specifically for POSIX/Linux systems:
+Designed specifically for POSIX/Linux systems (enabled when `NK_ENABLE_NATIVE_IO` is defined):
 
 - **Direct P/Invoke / Syscalls**: Uses direct native calls to `termios` (`tcgetattr`, `tcsetattr`),
-  `ioctl` (`TIOCGWINSZ`), and POSIX `epoll` (`epoll_create1`, `epoll_ctl`, `epoll_wait`).
+  `ioctl` (`TIOCGWINSZ`), and POSIX `poll()` with a self-pipe wakeup mechanism.
 - **Raw Terminal Mode**: Bypasses the standard .NET runtime input buffering, enabling raw input mode
   with canonical processing and echo disabled.
-- **Asynchronous Non-Blocking Input Loop**: Worker thread waits efficiently on the standard input
-  file descriptor (`STDIN_FILENO`) via `epoll_wait`, consuming 0% CPU when no user input is
-  arriving.
+- **Asynchronous Non-Blocking Input Loop**: Worker thread blocks efficiently on `STDIN_FILENO` and
+  the control pipe via `poll()`, consuming 0% CPU when idle while waking immediately on
+  stop/signals.
 - **SGR Mouse Protocol**: Parses SGR 1006 extended mouse tracking sequences (`\x1b[<...M` and
   `\x1b[<...m`), accurately decomposing button presses, modifier keys, coordinates, and scroll wheel
   ticks.
@@ -133,7 +132,7 @@ NKConsole.HideCursor();
 
 // Subscribe to unified mouse reporting:
 NKConsole.Mouse += mouseEvent => {
-    NKConsole.WriteLine($"Mouse action at {mouseEvent.Position}: {mouseEvent.EventType}");
+    NKConsole.WriteLine($"Mouse action at {mouseEvent.Position}: button={mouseEvent.Button}, pressed={mouseEvent.IsPress}");
 };
 
 // Listen to keypresses:

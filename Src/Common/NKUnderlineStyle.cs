@@ -78,7 +78,7 @@ public readonly record struct NKUnderlineStyle {
         var u = other.Color.IsInherit ? Color : other.Color;
         var t = other.InheritType ? Type : other.Type;
 
-        return new NKUnderlineStyle(u, t, other.InheritType);
+        return new NKUnderlineStyle(u, t, InheritType && other.InheritType);
     }
 
     public override string ToString() {

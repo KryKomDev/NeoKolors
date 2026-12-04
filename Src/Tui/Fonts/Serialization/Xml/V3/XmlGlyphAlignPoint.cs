@@ -53,7 +53,7 @@ public readonly struct XmlGlyphAlignPoint {
             }
         }
 
-        return points.ToArray();
+        return [.. points];
     }
 
     public static XmlGlyphAlignPoint? Parse(string value) {

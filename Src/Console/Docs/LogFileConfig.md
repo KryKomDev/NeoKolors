@@ -21,7 +21,7 @@ Creates or overwrites a single file at the specified path. Any existing logs in 
 cleared.
 
 ```csharp
-myLogger.Config.FileConfig = LogFileConfig.Replace("./app.log");
+NKDebug.SetFileLogging(LogFileConfig.Replace("./app.log"));
 ```
 
 ### 1.3 `Append(string path)`
@@ -34,7 +34,7 @@ appended to the end.
 ## 2. Dynamic Rotation Models
 
 To prevent files from becoming too large, you can configure paths to automatically generate unique
-filenames using one of these rotation models. The path parameter must contain a `{0}` format marker.
+filenames using one of these rotation models. The path parameter can contain a `{0}` format marker.
 
 ### 2.1 Sequential Count (`NewCount`)
 
@@ -42,18 +42,18 @@ As log files are created, they are sequentially numbered starting from 1:
 
 ```csharp
 // Generates: "logs/app-1.log", "logs/app-2.log", etc.
-myLogger.Config.FileConfig = LogFileConfig.NewCount("./logs/app-{0}.log");
+NKDebug.SetFileLogging(LogFileConfig.NewCount("./logs/app-{0}.log"));
 ```
 
-### 2.2 Date/Time Stamps (`NewDate`)
+### 2.2 Date/Time Stamps (`NewDatetime`)
 
 Injects the creation timestamp into the filename:
 
 ```csharp
 // Generates: "logs/app-2026-07-18_20-13-45.log"
-myLogger.Config.FileConfig = LogFileConfig.NewDate("./logs/app-{0}.log");
+NKDebug.SetFileLogging(LogFileConfig.NewDatetime("./logs/app-{0}.log"));
 ```
 
-### 2.3 Hash Signatures (`NewHash`)
+### 2.3 Hash Signatures (`NewHash` / `NewHashDatetime`)
 
-Injects a hashed date/time signature into the filename.
+Injects a hashed signature (or timestamp + hash) into the filename.

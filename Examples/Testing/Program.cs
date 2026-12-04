@@ -88,6 +88,8 @@ public static class Program {
 
         AssetsProvider.RegisterFonts();
 
+        NKConsole.ReadKey();
+
         var start    = DateTime.Now;
         var progress = new TimeSpan(0, 0, 10);
 

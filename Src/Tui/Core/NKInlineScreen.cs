@@ -80,9 +80,11 @@ public class NKInlineScreen : NKCharCanvas, IInlineScreen {
                 for (var x = 0; x < renderCount; x++) {
                     var cell = _data[x, y];
 
-                    if (cell.Style != prevStyle) {
-                        _sb.Append(NKStyle.GetEscSeq(prevStyle, cell.Style));
-                        prevStyle = cell.Style;
+                    var cellStyle = cell.Style with { InheritedStyles = NKTextStyles.NONE };
+
+                    if (cellStyle != prevStyle) {
+                        _sb.Append(NKStyle.GetEscSeq(prevStyle, cellStyle));
+                        prevStyle = cellStyle;
                     }
 
                     var c = cell.Char;

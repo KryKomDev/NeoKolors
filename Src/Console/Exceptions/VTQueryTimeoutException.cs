@@ -5,7 +5,7 @@
 
 using NeoKolors.Console.Ansi;
 
-namespace NeoKolors.Console.Exceptions;
+namespace NeoKolors.Console;
 
 /// <summary>
 ///     Exception thrown when a virtual terminal query (<see cref="VTQuery" />) times out

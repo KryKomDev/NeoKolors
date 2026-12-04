@@ -1,66 +1,63 @@
 # Logger Configuration
 
-**[LoggerConfig](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Console/Logger/LoggerConfig.cs)**
-holds property settings that define how loggers behave, how messages are styled, and where they are
-output.
+`NeoKolors.Console` configures formatting and filtering cleanly across `NKLogger` (`NKLogLevel`) and
+its `ILogWriter` implementations:
+
+- **`AnsiLogWriter`** configured via **`AnsiLoggerConfig`** (inherits `TextLoggerConfig`)
+- **`TextLogWriter`** configured via **`TextLoggerConfig`**
+- **`LogIndentationConfig`** for nested `BeginScope(...)` indentation
+
+*(The legacy `LoggerConfig` struct is kept for backward compatibility; prefer `AnsiLoggerConfig` and
+`TextLoggerConfig` for new code.)*
 
 ---
 
-## 1. Filter Levels
+## 1. Filter Levels (`NKLogLevel`)
 
 ```csharp
-public LoggerLevel Level { get; set; }
+public NKLogLevel Level { get; set; }
 ```
 
 Determines which log messages are written. By default, it is a flags mask:
-`FATAL | ERROR | WARNING | INFORMATION | DEBUG | TRACE`. You can filter logs by setting this flag
-combination:
+`CRITICAL | ERROR | WARNING | INFORMATION | DEBUG | TRACE` (`NKLogLevel.ALL`). You can filter logs
+directly on `NKLogger` or via helper methods:
 
 ```csharp
-// Only print error and fatal logs to stdout
-myLogger.Config.Level = LoggerLevel.ERROR | LoggerLevel.FATAL;
+// Only print error and critical logs
+myLogger.Level = NKLogLevel.ERROR | NKLogLevel.CRITICAL;
 ```
 
 ---
 
-## 2. Style and Colors
+## 2. Style and Colors (`AnsiLoggerConfig`)
 
-Each log level has an assigned `NKColor` that styles the severity prefix (e.g. `[INFO]`) in
-supported terminal windows:
+`AnsiLoggerConfig` lets you customize `NKStyle` themes for each severity level (`CriticalStyle`,
+`ErrorStyle`, `WarningStyle`, `InfoStyle`, `DebugStyle`, `TraceStyle`), toggle colors (`UseColors`),
+and control inline exception formatting (`FormatExceptions`, `ExceptionFormat`):
 
-* **`FatalColor`**: Default is `NKConsoleColor.DARK_RED`.
-* **`ErrorColor`**: Default is `NKConsoleColor.RED`.
-* **`WarnColor`**: Default is `NKConsoleColor.YELLOW`.
-* **`InfoColor`**: Default is `NKConsoleColor.GREEN`.
-* **`DebugColor`**: Default is `NKConsoleColor.BLUE`.
-* **`TraceColor`**: Default is `NKConsoleColor.GRAY`.
+```csharp
+var writer = new AnsiLogWriter(Console.Out, new AnsiLoggerConfig {
+    UseColors        = true,
+    ShowTime         = true,
+    TimeFormat       = "HH:mm:ss.fff",
+    ShowSource       = true,
+    FormatExceptions = true
+});
+```
 
 ---
 
-## 3. Formatting Flags
+## 3. Formatting Flags (`TextLoggerConfig`)
 
-* **`SimpleMessages`** (`bool`): If set to `true`, disables all ANSI color and style escape
-  sequences, outputting plain text logs (useful for cloud environments or standard files).
-* **`HideTime`** (`bool`): If set to `true`, removes the date/time prefix from the start of logged
-  strings.
+* **`ShowTime`** (`bool`): Displays timestamps using `TimeFormat` (default `"HH:mm:ss"`).
+* **`ShowSource`** (`bool`): Includes the logger `Source` label.
+* **`Indentation`** (`LogIndentationConfig`): Controls scope indentation prefix/width.
 
 ---
 
-## 4. Targets and Streams
+## 4. File & Binary Targets
 
-### Output Stream
-
-```csharp
-public TextWriter Output { get; set; }
-```
-
-Specifies the target writing stream. Defaults to `System.Console.Out`.
-
-### File Configuration
-
-```csharp
-public LogFileConfig FileConfig { get; set; }
-```
-
-Controls how files are created and rolled when logging to the filesystem instead of standard
-streams. See **[LogFileConfig](LogFileConfig.md)** for further details.
+Use `TextLogWriter.CreateFromFile(...)` / `LogFileConfig` for plain text files, `BinaryLogWriter`
+for compact `.blog` records (`NKLogRecordSerializer`), or `CompositeLogWriter` to broadcast to
+multiple writers simultaneously. See **[LogFileConfig](LogFileConfig.md)** and
+**[Logging & Diagnostics](Logging.md)**.

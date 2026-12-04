@@ -24,23 +24,23 @@ public class VTQueryTests {
     [Fact]
     public void VTQuery_RequestRedefineColor_SingleArg_EscSeqIsCorrect() {
         var query1 = VTQuery.RequestRedefineColor(1);
-        Assert.Equal(VTQueryType.OSC, query1.Type);
+        Assert.Equal(VTQueryType.OSC,                    query1.Type);
         Assert.Equal(EscapeCodes.OscMode.REDEFINE_COLOR, query1.OscMode);
         Assert.Single(query1.Arguments);
-        Assert.Equal(1, query1.Arguments[0]);
+        Assert.Equal(1,            query1.Arguments[0]);
         Assert.Equal("\e]4;1;?\a", query1.GetEscSeq());
 
         var queryRed = VTQuery.RequestRedefineColor(NKConsoleColor.RED);
-        Assert.Equal((int)NKConsoleColor.RED, queryRed.Arguments[0]);
+        Assert.Equal((int)NKConsoleColor.RED,               queryRed.Arguments[0]);
         Assert.Equal($"\e]4;{(int)NKConsoleColor.RED};?\a", queryRed.GetEscSeq());
     }
 
     [Fact]
     public void VTQuery_RequestRedefineColors_MultiArg_EscSeqIsCorrect() {
         var query = VTQuery.RequestRedefineColors(0, 1, 2);
-        Assert.Equal(VTQueryType.OSC, query.Type);
-        Assert.Equal(3, query.Arguments.Count);
-        Assert.Equal([0, 1, 2], query.Arguments);
+        Assert.Equal(VTQueryType.OSC,      query.Type);
+        Assert.Equal(3,                    query.Arguments.Count);
+        Assert.Equal([0, 1, 2],            query.Arguments);
         Assert.Equal("\e]4;0;?;1;?;2;?\a", query.GetEscSeq());
     }
 
@@ -49,27 +49,28 @@ public class VTQueryTests {
         var redColor = NKColor.FromRgb(255, 0, 0);
         var query    = VTQuery.RedefineColor(1, redColor);
 
-        Assert.Equal(VTQueryType.OSC, query.Type);
+        Assert.Equal(VTQueryType.OSC,                    query.Type);
         Assert.Equal(EscapeCodes.OscMode.REDEFINE_COLOR, query.OscMode);
-        Assert.Equal(1, query.RedefineColorResponse.Index);
-        Assert.Equal(redColor, query.RedefineColorResponse.Color);
-        Assert.Equal(redColor, query.ColorResponse);
-        Assert.Equal((1, redColor), query.OscResponse);
+        Assert.Equal(1,                                  query.RedefineColorResponse.Index);
+        Assert.Equal(redColor,                           query.RedefineColorResponse.Color);
+        Assert.Equal(redColor,                           query.ColorResponse);
+        Assert.Equal((1, redColor),                      query.OscResponse);
     }
 
     [Fact]
     public void VTQuery_RedefineColorsResponse_StoresAndRetrievesMultipleColors() {
         var colors = new Dictionary<int, NKColor> {
-            { 0, NKColor.FromRgb(0, 0, 0) },
+            { 0, NKColor.FromRgb(0,   0, 0) },
             { 1, NKColor.FromRgb(255, 0, 0) }
         };
+
         var query = VTQuery.RedefineColors(colors);
 
-        Assert.Equal(VTQueryType.OSC, query.Type);
+        Assert.Equal(VTQueryType.OSC,                    query.Type);
         Assert.Equal(EscapeCodes.OscMode.REDEFINE_COLOR, query.OscMode);
-        Assert.Equal(2, query.RedefineColorsResponse.Count);
-        Assert.Equal(NKColor.FromRgb(0, 0, 0), query.RedefineColorsResponse[0]);
-        Assert.Equal(NKColor.FromRgb(255, 0, 0), query.RedefineColorsResponse[1]);
+        Assert.Equal(2,                                  query.RedefineColorsResponse.Count);
+        Assert.Equal(NKColor.FromRgb(0,   0, 0),         query.RedefineColorsResponse[0]);
+        Assert.Equal(NKColor.FromRgb(255, 0, 0),         query.RedefineColorsResponse[1]);
     }
 
     [Fact]

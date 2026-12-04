@@ -51,7 +51,7 @@ public static class CharExtensions {
     private static readonly ImmutableHashSet<char> CONSONANTS_UB = ToUpperImmutableHashSet(CONSONANTS_LB);
     private static readonly ImmutableHashSet<char> CONSONANTS_UE = ToUpperImmutableHashSet(CONSONANTS_LE);
 
-    private static ImmutableHashSet<char> ToUpperImmutableHashSet(ImmutableHashSet<char> immutableHashSet) => immutableHashSet.Select(char.ToUpper).ToImmutableHashSet();
+    private static ImmutableHashSet<char> ToUpperImmutableHashSet(ImmutableHashSet<char> immutableHashSet) => [.. immutableHashSet.Select(char.ToUpper)];
 
     private static readonly Dictionary<char, char> COMBINING_SPACING_MAP = new() {
         ['\u0300'] = '`', // grave accent
@@ -78,15 +78,23 @@ public static class CharExtensions {
 
     extension(char) {
 
-        public static ImmutableHashSet<char> BasicVowelsLower        => VOWELS_LB;
-        public static ImmutableHashSet<char> ExtendedVowelsLower     => VOWELS_LE;
-        public static ImmutableHashSet<char> BasicConsonantsLower    => CONSONANTS_LB;
+        public static ImmutableHashSet<char> BasicVowelsLower => VOWELS_LB;
+
+        public static ImmutableHashSet<char> ExtendedVowelsLower => VOWELS_LE;
+
+        public static ImmutableHashSet<char> BasicConsonantsLower => CONSONANTS_LB;
+
         public static ImmutableHashSet<char> ExtendedConsonantsLower => CONSONANTS_LE;
-        public static ImmutableHashSet<char> BasicVowelsUpper        => VOWELS_UB;
-        public static ImmutableHashSet<char> ExtendedVowelsUpper     => VOWELS_UE;
-        public static ImmutableHashSet<char> BasicConsonantsUpper    => CONSONANTS_UB;
+
+        public static ImmutableHashSet<char> BasicVowelsUpper => VOWELS_UB;
+
+        public static ImmutableHashSet<char> ExtendedVowelsUpper => VOWELS_UE;
+
+        public static ImmutableHashSet<char> BasicConsonantsUpper => CONSONANTS_UB;
+
         public static ImmutableHashSet<char> ExtendedConsonantsUpper => CONSONANTS_UE;
-        public static ImmutableHashSet<char> Digits                  => DIGITS;
+
+        public static ImmutableHashSet<char> Digits => DIGITS;
 
         /// <summary>
         ///     Determines whether the specified character is a vowel, including both uppercase and
@@ -95,7 +103,9 @@ public static class CharExtensions {
         /// </summary>
         /// <param name="c">The character to evaluate.</param>
         /// <returns>True if the character is a vowel; otherwise, false.</returns>
-        public static bool IsVowel(char c) => VOWELS_LB.Contains(char.ToLower(c)) || VOWELS_LE.Contains(char.ToLower(c));
+        public static bool IsVowel(char c) =>
+            VOWELS_LB.Contains(char.ToLower(c, CultureInfo.InvariantCulture)) ||
+            VOWELS_LE.Contains(char.ToLower(c, CultureInfo.InvariantCulture));
 
         /// <summary>
         ///     Determines whether the specified character is an uppercase vowel.
@@ -120,7 +130,7 @@ public static class CharExtensions {
         /// </summary>
         /// <param name="c">The character to evaluate.</param>
         /// <returns>True if the character is a basic vowel; otherwise, false.</returns>
-        public static bool IsBasicVowel(char c) => VOWELS_LB.Contains(char.ToLower(c));
+        public static bool IsBasicVowel(char c) => VOWELS_LB.Contains(char.ToLower(c, CultureInfo.InvariantCulture));
 
         /// <summary>
         ///     Determines whether the specified character is an uppercase basic vowel (A, E, I, O, U).
@@ -146,7 +156,7 @@ public static class CharExtensions {
         /// </summary>
         /// <param name="c">The character to evaluate.</param>
         /// <returns>True if the character is an extended vowel; otherwise, false.</returns>
-        public static bool IsExtendedVowel(char c) => VOWELS_LE.Contains(char.ToLower(c));
+        public static bool IsExtendedVowel(char c) => VOWELS_LE.Contains(char.ToLower(c, CultureInfo.InvariantCulture));
 
         /// <summary>
         ///     Determines whether the specified character is an extended vowel in uppercase form,
@@ -173,7 +183,9 @@ public static class CharExtensions {
         /// </summary>
         /// <param name="c">The character to evaluate.</param>
         /// <returns>True if the character is a consonant; otherwise, false.</returns>
-        public static bool IsConsonant(char c) => CONSONANTS_LB.Contains(char.ToLower(c)) || CONSONANTS_LE.Contains(char.ToLower(c));
+        public static bool IsConsonant(char c) =>
+            CONSONANTS_LB.Contains(char.ToLower(c, CultureInfo.InvariantCulture)) ||
+            CONSONANTS_LE.Contains(char.ToLower(c, CultureInfo.InvariantCulture));
 
         /// <summary>
         ///     Determines whether the specified character is an uppercase consonant.
@@ -198,7 +210,7 @@ public static class CharExtensions {
         /// </summary>
         /// <param name="c">The character to evaluate.</param>
         /// <returns>True if the character is a basic consonant; otherwise, false.</returns>
-        public static bool IsBasicConsonant(char c) => CONSONANTS_LB.Contains(char.ToLower(c));
+        public static bool IsBasicConsonant(char c) => CONSONANTS_LB.Contains(char.ToLower(c, CultureInfo.InvariantCulture));
 
         /// <summary>
         ///     Determines whether the specified character is a basic consonant and is an uppercase
@@ -224,7 +236,7 @@ public static class CharExtensions {
         /// </summary>
         /// <param name="c">The character to evaluate.</param>
         /// <returns>True if the character is an extended consonant; otherwise, false.</returns>
-        public static bool IsExtendedConsonant(char c) => CONSONANTS_LE.Contains(char.ToLower(c));
+        public static bool IsExtendedConsonant(char c) => CONSONANTS_LE.Contains(char.ToLower(c, CultureInfo.InvariantCulture));
 
         /// <summary>
         ///     Determines whether the specified character is an extended consonant and is in

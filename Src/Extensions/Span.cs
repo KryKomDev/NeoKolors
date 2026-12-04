@@ -16,7 +16,7 @@ public static class SpanExtensions {
         /// </summary>
         /// <param name="second">The second span to concatenate.</param>
         /// <returns>A new <see cref="ReadOnlySpan{T}" /> containing the concatenated characters.</returns>
-        public ReadOnlySpan<char> Concat(ReadOnlySpan<char> second) => new string(((IEnumerable<char>)first.ToArray()).Concat(second.ToArray()).ToArray()).AsSpan();
+        public ReadOnlySpan<char> Concat(ReadOnlySpan<char> second) => new string(((IEnumerable<char>)[.. first]).Concat([.. second]).ToArray()).AsSpan();
     }
 
     extension(string first) {
@@ -25,6 +25,6 @@ public static class SpanExtensions {
         /// </summary>
         /// <param name="second">The second span to concatenate.</param>
         /// <returns>A new <see cref="ReadOnlySpan{T}" /> containing the concatenated characters.</returns>
-        public ReadOnlySpan<char> Concat(ReadOnlySpan<char> second) => new string(((IEnumerable<char>)first.ToArray()).Concat(second.ToArray()).ToArray()).ToArray();
+        public ReadOnlySpan<char> Concat(ReadOnlySpan<char> second) => new string(((IEnumerable<char>)[.. first]).Concat([.. second]).ToArray()).ToArray();
     }
 }

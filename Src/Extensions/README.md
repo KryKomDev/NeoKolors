@@ -26,15 +26,21 @@ language features (such as C# 14 Extension Types) to clean up codebases.
         - `SNAKE` (e.g. `hello_world`)
         - `SCREAMING_SNAKE` (e.g. `HELLO_WORLD`)
         - `KEBAB` (e.g. `hello-world`)
+        - `SPACED_CAMEL` (e.g. `hello World`)
         - `TRAIN` (e.g. `HELLO-WORLD`)
+- **Character & Diacritic Helpers**:
+    - `CharExtensions` provides vowel/consonant checks (`IsVowel`, `IsConsonant`), diacritic
+      splitting (`SeparateDiacritics`), and escape sequence parsing/formatting (`TryParseEsc`,
+      `ToStringEsc`).
 - **Collection & Grid Enhancements**:
     - Provides extension methods for collections and two-dimensional arrays
       ([Enumerable.cs](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Extensions/Enumerable.cs)),
-      simplifying spatial grid indexing and manipulations in the TUI screen space.
-- **Console Input Helpers**:
-    - Adds extensions to `ConsoleKeyInfo`
-      ([ConsoleKeyInfo.cs](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Extensions/ConsoleKeyInfo.cs))
-      to ease mapping between keystrokes and custom TUI actions.
+      including `Resize`, `Fill`, `FillCount`, `SafeFill`, `ToJagged`, and `Split`.
+- **Console, Numeric & Span Helpers**:
+    - `ConsoleKeyInfoExtensions` (`HasCtrl`, `HasShift`, `HasAlt`, `AsString`,
+      `ConsoleKeyInfo.FromChar`).
+    - `Numeric` (`PopCount`, `Clamp`, `TopClamp`, `BottomClamp`, `Index`, `DClamp`).
+    - `SpanExtensions` (`Concat`) and `UriExtensions` (`Uri.IsLocal`).
 
 ---
 
@@ -74,8 +80,8 @@ using NeoKolors.Extensions;
 string snakeCase = "user_profile_photo";
 
 // Convert to PascalCase (returns "UserProfilePhoto")
-string pascal = snakeCase.ToCase(NamingCase.PASCAL);
+string pascal = snakeCase.Convert(NamingCase.SNAKE, NamingCase.PASCAL);
 
-// Convert to spinal/kebab-case (returns "user-profile-photo")
-string kebab = snakeCase.ToCase(NamingCase.KEBAB);
+// Convert to kebab-case (returns "user-profile-photo")
+string kebab = snakeCase.Convert(NamingCase.SNAKE, NamingCase.KEBAB);
 ```

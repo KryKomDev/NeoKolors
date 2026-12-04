@@ -146,6 +146,7 @@ public abstract partial class AnsiParser {
     private static string TrimTerminator(string s) {
         if (s.EndsWith("\e\\", StringComparison.Ordinal))
             return s[..^2];
+
         if (s.EndsWith('\a') || s.EndsWith('\x9c'))
             return s[..^1];
 
@@ -162,6 +163,7 @@ public abstract partial class AnsiParser {
         }
 
         var firstSemi = trimmed.IndexOf(';');
+
         if (firstSemi < 0) {
             response = null;
 
@@ -184,6 +186,7 @@ public abstract partial class AnsiParser {
 
         if (mode == (int)EscapeCodes.OscMode.REDEFINE_COLOR) {
             var parts = payload.Split(';');
+
             if (parts.Length < 2 || parts.Length % 2 != 0) {
                 response = null;
 
@@ -191,6 +194,7 @@ public abstract partial class AnsiParser {
             }
 
             var colors = new Dictionary<int, NKColor>();
+
             for (var i = 0; i < parts.Length; i += 2) {
                 if (!int.TryParse(parts[i], out var colorIndex)) {
                     response = null;
@@ -234,11 +238,13 @@ public abstract partial class AnsiParser {
 
     private static bool TryParseColorSpec(string spec, out NKColor color) {
         color = default;
+
         if (string.IsNullOrWhiteSpace(spec))
             return false;
 
         if (spec.StartsWith("rgb:", StringComparison.OrdinalIgnoreCase)) {
             var comps = spec[4..].Split('/');
+
             if (comps.Length != 3)
                 return false;
 
@@ -255,6 +261,7 @@ public abstract partial class AnsiParser {
 
         if (spec.StartsWith('#')) {
             var hex = spec[1..];
+
             if (hex.Length == 6) {
                 if (byte.TryParse(hex.AsSpan(0, 2), NumberStyles.HexNumber, null, out var r) &&
                     byte.TryParse(hex.AsSpan(2, 2), NumberStyles.HexNumber, null, out var g) &&
@@ -265,8 +272,8 @@ public abstract partial class AnsiParser {
                 }
             }
             else if (hex.Length == 12) {
-                if (TryParseHexComponent(hex[..4], out var r)   &&
-                    TryParseHexComponent(hex[4..8], out var g)  &&
+                if (TryParseHexComponent(hex[..4],   out var r) &&
+                    TryParseHexComponent(hex[4..8],  out var g) &&
                     TryParseHexComponent(hex[8..12], out var b)) {
                     color = NKColor.FromRgb(r, g, b);
 
@@ -280,6 +287,7 @@ public abstract partial class AnsiParser {
 
     private static bool TryParseHexComponent(string comp, out byte value) {
         value = 0;
+
         if (string.IsNullOrEmpty(comp) || comp.Length > 4)
             return false;
 
@@ -330,6 +338,7 @@ public abstract partial class AnsiParser {
 
     private static bool ExtractResult_Title(string s, in VTQuery expected, out VTQuery? response) {
         var trimmed = TrimTerminator(s);
+
         if (trimmed.Length < 2) {
             response = null;
 

@@ -13,24 +13,28 @@ namespace NeoKolors.Tui.Core;
 /// </summary>
 public readonly record struct NKCell {
 
-    public char        Char  { get; init; }
-    public NKStyle     Style { get; init; }
-    public NKCellFlags Flags { get; } = NKCellFlags.SINGLE;
+    public char        Char    { get; init; }
+    public NKStyle     Style   { get; init; }
+    public NKCellFlags Flags   { get; }       = NKCellFlags.SINGLE;
+    public string?     LinkUrl { get; init; } = null;
 
-    public NKCell(AnsiChar @char, NKCellFlags flags) {
-        Char  = @char.Char;
-        Style = @char.Style;
-        Flags = flags;
+    public NKCell(AnsiChar @char, NKCellFlags flags, string? linkUrl = null) {
+        Char    = @char.Char;
+        Style   = @char.Style;
+        Flags   = flags;
+        LinkUrl = linkUrl;
     }
 
     public NKCell(
         char        @char,
         NKStyle     style,
-        NKCellFlags flags = NKCellFlags.SINGLE
+        NKCellFlags flags   = NKCellFlags.SINGLE,
+        string?     linkUrl = null
     ) {
-        Char  = @char;
-        Style = style;
-        Flags = flags;
+        Char    = @char;
+        Style   = style;
+        Flags   = flags;
+        LinkUrl = linkUrl;
     }
 
     public static OneOf<Success<NKCell>, Error> New(
@@ -47,6 +51,7 @@ public readonly record struct NKCell {
 
         var cells        = new NKCell[str.Length];
         var startIndices = StringInfo.ParseCombiningCharacters(str.Plain);
+        var linkUrl      = str.LinkUrl;
 
         for (var i = 0; i < startIndices.Length; i++) {
             var start         = startIndices[i];
@@ -54,13 +59,13 @@ public readonly record struct NKCell {
             var clusterLength = nextStart - start;
 
             if (clusterLength == 1) {
-                cells[start] = new NKCell(str[start], NKCellFlags.SINGLE);
+                cells[start] = new NKCell(str[start], NKCellFlags.SINGLE, linkUrl);
             }
             else {
-                cells[start] = new NKCell(str[start], NKCellFlags.CLUSTER_START);
+                cells[start] = new NKCell(str[start], NKCellFlags.CLUSTER_START, linkUrl);
 
                 for (var j = 1; j < clusterLength; j++)
-                    cells[start + j] = new NKCell(str[start + j], NKCellFlags.CLUSTER_CONTINUE);
+                    cells[start + j] = new NKCell(str[start + j], NKCellFlags.CLUSTER_CONTINUE, linkUrl);
             }
         }
 
@@ -79,7 +84,7 @@ public readonly record struct NKCell {
 
     public static NKCell Default { get; } = new(' ', NKStyle.Default);
 
-    public bool Equals(NKCell other) => Char == other.Char && Style.Equals(other.Style);
+    public bool Equals(NKCell other) => Char == other.Char && Style.Equals(other.Style) && LinkUrl == other.LinkUrl;
 
-    public override int GetHashCode() => HashCode.Combine(Char, Style);
+    public override int GetHashCode() => HashCode.Combine(Char, Style, LinkUrl);
 }

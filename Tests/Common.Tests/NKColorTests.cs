@@ -3,6 +3,8 @@
 // Copyright (c) 2025 KryKom
 //
 
+using System.Globalization;
+
 namespace NeoKolors.Common.Tests;
 
 public class NKColorTests {
@@ -144,29 +146,29 @@ public class NKColorTests {
     [Fact]
     public void ToString_WithFormats_ShouldReturnExpectedStrings() {
         var c = NKColor.FromRgb(0x123456);
-        Assert.Equal("123456",            c.ToString("P"));
-        Assert.Equal("\e[38;2;18;52;86m", c.ToString("T"));
-        Assert.Equal("\e[48;2;18;52;86m", c.ToString("B"));
+        Assert.Equal("123456",            c.ToString("P", CultureInfo.InvariantCulture));
+        Assert.Equal("\e[38;2;18;52;86m", c.ToString("T", CultureInfo.InvariantCulture));
+        Assert.Equal("\e[48;2;18;52;86m", c.ToString("B", CultureInfo.InvariantCulture));
 
         var pal = new NKColor(NKConsoleColor.RED);
-        Assert.Equal("RED",        pal.ToString("P"));
-        Assert.Equal("\e[38;5;9m", pal.ToString("T"));
+        Assert.Equal("RED",        pal.ToString("P", CultureInfo.InvariantCulture));
+        Assert.Equal("\e[38;5;9m", pal.ToString("T", CultureInfo.InvariantCulture));
     }
 
     [Fact]
     public void Parse_ShouldParseValidStrings() {
-        Assert.Equal(NKColor.FromRgb(0x123456),        NKColor.Parse("#123456"));
-        Assert.Equal(NKColor.Default,                  NKColor.Parse("Default"));
-        Assert.Equal(NKColor.Inherit,                  NKColor.Parse("Inherit"));
-        Assert.Equal(new NKColor(NKConsoleColor.BLUE), NKColor.Parse("BLUE"));
+        Assert.Equal(NKColor.FromRgb(0x123456),        NKColor.Parse("#123456", CultureInfo.InvariantCulture));
+        Assert.Equal(NKColor.Default,                  NKColor.Parse("Default", CultureInfo.InvariantCulture));
+        Assert.Equal(NKColor.Inherit,                  NKColor.Parse("Inherit", CultureInfo.InvariantCulture));
+        Assert.Equal(new NKColor(NKConsoleColor.BLUE), NKColor.Parse("BLUE",    CultureInfo.InvariantCulture));
     }
 
     [Fact]
     public void TryParse_ShouldHandleInvalidStrings() {
-        Assert.True(NKColor.TryParse("#123456", null, out var c1));
+        Assert.True(NKColor.TryParse("#123456", CultureInfo.InvariantCulture, out var c1));
         Assert.Equal(NKColor.FromRgb(0x123456), c1);
 
-        Assert.False(NKColor.TryParse("invalid", null, out _));
+        Assert.False(NKColor.TryParse("invalid", CultureInfo.InvariantCulture, out _));
     }
 
     [Fact]
@@ -274,11 +276,11 @@ public class NKColorTests {
     public void Underline_Property_ReturnsExpectedAnsi() {
         var rgb = NKColor.FromRgb(10, 20, 30);
         Assert.Equal("\e[58;2;10;20;30m", rgb.Underline);
-        Assert.Equal("\e[58;2;10;20;30m", rgb.ToString("U"));
+        Assert.Equal("\e[58;2;10;20;30m", rgb.ToString("U", CultureInfo.InvariantCulture));
 
         var pal = new NKColor(NKConsoleColor.RED);
         Assert.Equal("\e[58;5;9m", pal.Underline);
-        Assert.Equal("\e[58;5;9m", pal.ToString("U"));
+        Assert.Equal("\e[58;5;9m", pal.ToString("U", CultureInfo.InvariantCulture));
 
         Assert.Equal(EscapeCodes.UNDERLINE_COLOR_RESET, NKColor.Default.Underline);
         Assert.Equal("Inherit",                         NKColor.Inherit.Underline);

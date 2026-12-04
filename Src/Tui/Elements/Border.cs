@@ -2,35 +2,50 @@
 // Copyright (c) krystof 2026
 
 using Metriks;
+using NeoKolors.Common;
 using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class Border : IElement {
-    public required Bindable<IElement>     Element { get; init; }
-    public          Bindable<Spacing>      Padding { get; init; }
-    public          Bindable<Spacing>      Margin  { get; init; }
-    public          Bindable<IBorderStyle> Style   { get; init; }
-    public          Bindable<Sizing>       Sizing  { get; init; } = default;
+public class Border : IElementContainer {
+    public required Bindable<IElement>     Element    { get; init; }
+    public          Bindable<Spacing>      Padding    { get; init; }
+    public          Bindable<Spacing>      Margin     { get; init; }
+    public          Bindable<IBorderStyle> Style      { get; init; }
+    public          Bindable<Sizing>       Sizing     { get; init; } = default;
+    public          Bindable<NKColor?>     Background { get; init; } = default;
+    public          Bindable<ZIndex?>      ZIndex     { get; init; } = default;
 
     [System.Diagnostics.CodeAnalysis.SetsRequiredMembers]
     public Border(IElement element) {
         Element = element;
     }
 
+    /// <inheritdoc />
+    public IEnumerable<IElement> GetChildren() {
+        var el = Element.AsT;
+
+        if (el != null)
+            yield return el;
+    }
+
     [System.Diagnostics.CodeAnalysis.SetsRequiredMembers]
     public Border(
         Bindable<IElement>     element,
-        Bindable<Spacing>      padding = default,
-        Bindable<Spacing>      margin  = default,
-        Bindable<IBorderStyle> style   = default,
-        Bindable<Sizing>       sizing  = default
+        Bindable<Spacing>      padding    = default,
+        Bindable<Spacing>      margin     = default,
+        Bindable<IBorderStyle> style      = default,
+        Bindable<Sizing>       sizing     = default,
+        Bindable<NKColor?>     background = default,
+        Bindable<ZIndex?>      zIndex     = default
     ) {
-        Element = element;
-        Padding = padding;
-        Margin  = margin;
-        Style   = style;
-        Sizing  = sizing;
+        Element    = element;
+        Padding    = padding;
+        Margin     = margin;
+        Style      = style;
+        Sizing     = sizing;
+        Background = background;
+        ZIndex     = zIndex;
     }
 
     public void Render(RenderContext context, Size2D parent) {
@@ -51,15 +66,31 @@ public class Border : IElement {
             Math.Max(0, actualParent.Y - margin.Vertical)
         );
 
+        var zIndex = ZIndex.AsT?.GetValue(context.ZIndex) ?? context.ZIndex;
+
+        var relativeZ = zIndex - context.ZIndex;
+
         if (style is not null && borderSize is { X: > 0, Y: > 0 })
             style.Draw(
-                new Rect2D(context.Origin + borderOrigin, borderSize),
-                context.Canvas,
-                context.ZIndex
+                new Rect2D(borderOrigin, borderSize),
+                context,
+                relativeZ
             );
 
         var contentBox  = style?.GetContentBox(borderSize) ?? new Rect2D(Point2D.Zero, borderSize);
         var contentSize = new Size2D(contentBox.SizeX, contentBox.SizeY);
+
+        var background = Background.AsT;
+
+        if (background.HasValue && contentSize is { X: > 0, Y: > 0 })
+            context.DrawRect(
+                new AnsiChar(' ', new NKStyle(NKColor.Inherit, background.Value)),
+                borderOrigin.X + contentBox.LowerX,
+                borderOrigin.Y + contentBox.LowerY,
+                contentSize.X,
+                contentSize.Y,
+                relativeZ
+            );
 
         var padding     = Padding.AsT.Resolve(new LayoutContext(contentSize, context.Size));
         var childOffset = borderOrigin + contentBox.Lower + padding.Offset;
@@ -77,8 +108,13 @@ public class Border : IElement {
         using var _ = context.PushScope(
             childOffset,
             new Rect2D(Point2D.Zero,              childSize),
-            contextArea: new Rect2D(Point2D.Zero, childSize)
+            contextArea: new Rect2D(Point2D.Zero, childSize),
+            zIndex: zIndex
         );
+
+        using var bgScope = background.HasValue
+            ? context.PushBackground(background.Value)
+            : default;
 
         childElement.Render(context, childSize);
     }

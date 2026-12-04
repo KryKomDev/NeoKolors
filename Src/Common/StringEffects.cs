@@ -155,7 +155,7 @@ public static class StringEffects {
         [System.Diagnostics.Contracts.Pure]
         [StringFormatMethod(nameof(s))]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public string AddColors(params NKColor[] colors) => string.Format(s, colors.Cast<object?>().ToArray());
+        public string AddColors(params NKColor[] colors) => string.Format(s, [.. colors.Cast<object?>()]);
 
     }
 
@@ -486,5 +486,26 @@ public static class StringEffects {
         /// </param>
         /// <returns>A new string with the specified text styles applied.</returns>
         public string AddCStyle(NKTextStyles style) => $"{style.GetEscSeq()}{s}";
+
+        /// <summary>
+        ///     Wraps the string in an OSC 8 terminal hyperlink escape sequence.
+        /// </summary>
+        /// <param name="url">The target URL.</param>
+        /// <param name="id">Optional OSC 8 link identifier.</param>
+        /// <returns>The string wrapped in OSC 8 hyperlink escape sequences.</returns>
+        [System.Diagnostics.Contracts.Pure]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public string AddLink(string url, string? id = null) => TerminalLink.Format(url, s, id);
     }
+
+    /// <summary>
+    ///     Returns a copy of the <see cref="AnsiString" /> associated with the specified OSC 8
+    ///     hyperlink URL.
+    /// </summary>
+    /// <param name="s">The source <see cref="AnsiString" />.</param>
+    /// <param name="url">The target hyperlink URL.</param>
+    /// <returns>A new <see cref="AnsiString" /> with <see cref="AnsiString.LinkUrl" /> set.</returns>
+    [System.Diagnostics.Contracts.Pure]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static AnsiString AddLink(this AnsiString s, string url) => s.WithLink(url);
 }

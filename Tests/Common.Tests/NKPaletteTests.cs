@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace NeoKolors.Common.Tests;
 
 public class NKPaletteTests {
@@ -79,9 +81,10 @@ public class NKPaletteTests {
         var palette = new NKPalette("ff0000-00ff00-0000ff-ffffff-000000");
 
         // Act
-        var result = palette.ToString(format, null);
+        var result = palette.ToString(format, CultureInfo.InvariantCulture);
 
         // Assert
+        // ReSharper disable once ConvertIfStatementToConditionalTernaryExpression
         if (containsBullet)
             Assert.Contains("●", result);
         else

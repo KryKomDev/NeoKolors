@@ -148,7 +148,7 @@ public readonly struct NKPalette : IFormattable {
     ///     formatted string representation.
     ///     Each color is represented using the "#r" format.
     /// </returns>
-    public override string ToString() => _colors.Join(" ", c => c.ToString("#r"));
+    public override string ToString() => _colors.Join(" ", c => c.ToString("#r", CultureInfo.CurrentCulture));
 
     /// <summary>
     ///     Converts the colors in the palette to a preview string where each color is represented
@@ -162,7 +162,7 @@ public readonly struct NKPalette : IFormattable {
     ///     where colors are joined with a hyphen.
     /// </summary>
     /// <returns>A URL-encoded string representing the palette's colors.</returns>
-    public string ToUrl() => _colors.Join("-", c => c.ToString("r"));
+    public string ToUrl() => _colors.Join("-", c => c.ToString("r", CultureInfo.CurrentCulture));
 
     /// <summary>
     ///     Converts the NKPalette to its string representation using the default format.

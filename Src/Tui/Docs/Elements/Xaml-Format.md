@@ -1,4 +1,10 @@
-﻿# NeoKolors XAML Format Reference
+﻿# NeoKolors XAML Format Reference (Planned Specification)
+
+> [!WARNING]
+> **Planned / Not Yet Implemented:** `XamlElementLoader` and XAML markup support described in this
+draft are **not** currently implemented in `NeoKolors.Tui` or `NeoKolors.Tui.Generators`. Use C#
+`NeoKolors.Tui.Elements` (`Flex`, `Grid`, `Border`, `Text`, `Button`, etc.) for active TUI
+development.
 
 NeoKolors features a declarative, XML-based XAML (Extensible Application Markup Language)
 parser implemented

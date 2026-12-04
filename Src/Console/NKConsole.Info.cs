@@ -39,23 +39,23 @@ public static partial class NKConsole {
         [FlagGroup("Windows")] MINTTY,
         [FlagGroup("Windows")] CON_EMU,
 
-        [FlagGroup("Windows"), FlagGroup("Linux"), FlagGroup("MacOs")]
+        [FlagGroup("Windows")] [FlagGroup("Linux")] [FlagGroup("MacOs")]
         VSCODE,
 
         [FlagGroup("MacOs")] APPLE_TERMINAL,
 
-        [FlagGroup("Windows"), FlagGroup("Linux"), FlagGroup("MacOs")]
+        [FlagGroup("Windows")] [FlagGroup("Linux")] [FlagGroup("MacOs")]
         JETBRAINS,
 
-        [FlagGroup("Windows"), FlagGroup("Linux"), FlagGroup("MacOs")]
+        [FlagGroup("Windows")] [FlagGroup("Linux")] [FlagGroup("MacOs")]
         TMUX,
 
-        [FlagGroup("Windows"), FlagGroup("Linux"), FlagGroup("MacOs")]
+        [FlagGroup("Windows")] [FlagGroup("Linux")] [FlagGroup("MacOs")]
         XTERM,
 
         [FlagGroup("Linux")] LINUX_TTY,
 
-        [FlagGroup("Linux"), FlagGroup("MacOs")]
+        [FlagGroup("Linux")] [FlagGroup("MacOs")]
         GNU_SCREEN,
 
         ITERM,

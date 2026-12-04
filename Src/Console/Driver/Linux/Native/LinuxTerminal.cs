@@ -5,6 +5,7 @@
 
 #if NK_ENABLE_NATIVE_IO
 
+using System.Diagnostics.CodeAnalysis;
 using Metriks;
 
 namespace NeoKolors.Console;
@@ -14,6 +15,7 @@ namespace NeoKolors.Console;
 ///     and guaranteeing proper terminal restoration upon process termination or signal
 ///     delivery.
 /// </summary>
+[SuppressMessage("ReSharper", "InconsistentNaming")]
 public sealed class LinuxTerminal : IDisposable {
     private static readonly NKLogger LOGGER = NKDebug.GetLogger<LinuxTerminal>();
 
@@ -139,14 +141,14 @@ public sealed class LinuxTerminal : IDisposable {
     /// </summary>
     public static bool TryGetWindowSize(out Size2D size) {
         if (LinuxImports.ioctl(LinuxImports.STDOUT_FILENO, LinuxImports.TIOCGWINSZ, out var ws) == 0 &&
-            ws.ws_col                                                                           > 0  && ws.ws_row > 0) {
+            ws is { ws_col: > 0, ws_row: > 0 }) {
             size = new Size2D(ws.ws_col, ws.ws_row);
 
             return true;
         }
 
         if (LinuxImports.ioctl(LinuxImports.STDIN_FILENO, LinuxImports.TIOCGWINSZ, out ws) == 0 &&
-            ws.ws_col                                                                      > 0  && ws.ws_row > 0) {
+            ws is { ws_col: > 0, ws_row: > 0 }) {
             size = new Size2D(ws.ws_col, ws.ws_row);
 
             return true;
@@ -161,18 +163,18 @@ public sealed class LinuxTerminal : IDisposable {
     ///     Queries the terminal window dimensions in physical pixels.
     /// </summary>
     public static bool TryGetWindowPixelSize(out Size2D pixelSize) {
-        if (LinuxImports.ioctl(
-                LinuxImports.STDOUT_FILENO,
-                LinuxImports.TIOCGWINSZ,
-                out var ws
-            ) == 0 &&
-            (ws.ws_xpixel > 0 || ws.ws_ypixel > 0) ||
-            LinuxImports.ioctl(
-                LinuxImports.STDIN_FILENO,
-                LinuxImports.TIOCGWINSZ,
-                out ws
-            ) == 0 &&
-            (ws.ws_xpixel > 0 || ws.ws_ypixel > 0)
+        if ((LinuxImports.ioctl(
+                    LinuxImports.STDOUT_FILENO,
+                    LinuxImports.TIOCGWINSZ,
+                    out var ws
+                ) == 0 &&
+                (ws.ws_xpixel > 0 || ws.ws_ypixel > 0)) ||
+            (LinuxImports.ioctl(
+                    LinuxImports.STDIN_FILENO,
+                    LinuxImports.TIOCGWINSZ,
+                    out ws
+                ) == 0 &&
+                (ws.ws_xpixel > 0 || ws.ws_ypixel > 0))
         ) {
             pixelSize = new Size2D(ws.ws_xpixel, ws.ws_ypixel);
 

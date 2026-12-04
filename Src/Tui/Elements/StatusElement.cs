@@ -14,9 +14,9 @@ namespace NeoKolors.Tui.Elements;
 /// </summary>
 public class StatusElement : IElement, ITickableElement {
     /// <summary>
-    ///     Gets the underlying spinner component used during execution.
+    ///     Gets or sets the underlying spinner component used during execution.
     /// </summary>
-    public SpinnerElement Spinner { get; }
+    public SpinnerElement Spinner { get; set; }
 
     /// <summary>
     ///     Gets or sets the active status message displayed beside the spinner.
@@ -45,25 +45,25 @@ public class StatusElement : IElement, ITickableElement {
 
     /// <summary>
     ///     Gets or sets the glyph displayed upon successful completion.
-    ///     Default is <c>"✔"</c>.
+    ///     Default is <c>"[✓]"</c>.
     /// </summary>
-    public Bindable<string> SuccessIcon { get; set; } = "✔";
+    public Bindable<string> SuccessIcon { get; set; } = "[✓]";
 
     /// <summary>
     ///     Gets or sets the glyph displayed upon failure.
-    ///     Default is <c>"✖"</c>.
+    ///     Default is <c>"[✕]"</c>.
     /// </summary>
-    public Bindable<string> ErrorIcon { get; set; } = "✖";
+    public Bindable<string> ErrorIcon { get; set; } = "[✕]";
 
     /// <summary>
     ///     Gets or sets the styling applied to the success glyph.
     /// </summary>
-    public Bindable<NKStyle> SuccessStyle { get; set; } = NKStyle.Default.WithFColor(NKColor.FromRgb(0, 220, 100));
+    public Bindable<NKStyle> SuccessStyle { get; set; } = NKStyle.Default with { FColor = NKColor.Green };
 
     /// <summary>
     ///     Gets or sets the styling applied to the error glyph.
     /// </summary>
-    public Bindable<NKStyle> ErrorStyle { get; set; } = NKStyle.Default.WithFColor(NKColor.FromRgb(255, 80, 80));
+    public Bindable<NKStyle> ErrorStyle { get; set; } = NKStyle.Default with { FColor = NKColor.Red };
 
     /// <summary>
     ///     Gets or sets the styling applied to the status message.
@@ -90,10 +90,24 @@ public class StatusElement : IElement, ITickableElement {
             Text = text;
     }
 
+    /// <summary>
+    ///     Initializes a new instance of <see cref="StatusElement" /> with a custom spinner.
+    /// </summary>
+    public StatusElement(
+        SpinnerElement   spinner,
+        Bindable<string> text = default
+    ) {
+        ArgumentNullException.ThrowIfNull(spinner);
+        Spinner = spinner;
+
+        if (text.Value is not null)
+            Text = text;
+    }
+
     /// <inheritdoc />
     public void Tick(TimeSpan delta) {
         if (!IsCompleted.AsT && !IsFailed.AsT)
-            Spinner.Tick(delta);
+            Spinner?.Tick(delta);
     }
 
     /// <inheritdoc />
@@ -113,18 +127,16 @@ public class StatusElement : IElement, ITickableElement {
         var textStyle = context.CurrentStyle.With(TextStyle.AsT);
         var gap       = Math.Max(0, Gap.AsT);
 
-        var cells = new List<AnsiChar>(icon.Length + gap + text.Length);
+        var x = 0;
 
         for (var i = 0; i < icon.Length; i++)
-            cells.Add(new AnsiChar(icon[i], iconStyle));
+            context.Draw(new AnsiChar(icon[i], iconStyle), x++, 0, 0);
 
         for (var i = 0; i < gap; i++)
-            cells.Add(new AnsiChar(' ', context.CurrentStyle));
+            context.Draw(new AnsiChar(' ', context.CurrentStyle), x++, 0, 0);
 
         for (var i = 0; i < text.Length; i++)
-            cells.Add(new AnsiChar(text[i], textStyle));
-
-        context.Draw(new AnsiString(cells), 0, 0, 0);
+            context.Draw(new AnsiChar(text[i], textStyle), x++, 0, 0);
     }
 
     private string GetIconText() {

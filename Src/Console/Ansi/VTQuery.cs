@@ -204,8 +204,10 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
     private string FormatOscSeq() {
         if (_mode == (int)EscapeCodes.OscMode.REDEFINE_COLOR) {
             var args = Arguments;
+
             if (args.Count == 0)
                 return $"\e]{_mode};?\a";
+
             if (args.Count == 1)
                 return $"\e]4;{args[0]};?\a";
 
@@ -213,13 +215,14 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
         }
 
         var generalArgs = Arguments;
+
         return generalArgs.Count > 0
             ? $"\e]{_mode};{string.Join(";", generalArgs)};?\a"
             : $"\e]{_mode};?\a";
     }
 
     public override string ToString() =>
-        $"Type: {_type}, Mode: {_mode}" +
+        $"Type: {_type}, Mode: {_mode}"                                          +
         (Arguments.Count > 0 ? $", Args: [{string.Join(", ", Arguments)}]" : "") +
         $", Data: {Response ?? _response}";
 
@@ -242,7 +245,7 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
 
     public static VTQuery RequestRedefineColors(params int[] colorIndices) => RequestOsc(EscapeCodes.OscMode.REDEFINE_COLOR, colorIndices);
 
-    public static VTQuery RequestRedefineColors(params NKConsoleColor[] colors) => RequestOsc(EscapeCodes.OscMode.REDEFINE_COLOR, colors.Select(c => (int)c).ToArray());
+    public static VTQuery RequestRedefineColors(params NKConsoleColor[] colors) => RequestOsc(EscapeCodes.OscMode.REDEFINE_COLOR, [.. colors.Select(c => (int)c)]);
 
     public static VTQuery RequestWin(EscapeCodes.WinOpts mode) => new(VTQueryType.WIN, (int)mode);
 
@@ -265,11 +268,9 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
 
     public static VTQuery Osc(int mode, object? data, params int[] args) => new(VTQueryType.OSC, mode, data, args);
 
-    public static VTQuery RedefineColor(int colorIndex, NKColor color) =>
-        new(VTQueryType.OSC, (int)EscapeCodes.OscMode.REDEFINE_COLOR, (colorIndex, color), [colorIndex]);
+    public static VTQuery RedefineColor(int colorIndex, NKColor color) => new(VTQueryType.OSC, (int)EscapeCodes.OscMode.REDEFINE_COLOR, (colorIndex, color), [colorIndex]);
 
-    public static VTQuery RedefineColors(IReadOnlyDictionary<int, NKColor> colors) =>
-        new(VTQueryType.OSC, (int)EscapeCodes.OscMode.REDEFINE_COLOR, colors, colors.Keys.ToArray());
+    public static VTQuery RedefineColors(IReadOnlyDictionary<int, NKColor> colors) => new(VTQueryType.OSC, (int)EscapeCodes.OscMode.REDEFINE_COLOR, colors, [.. colors.Keys]);
 
     public static VTQuery Win(EscapeCodes.WinOpts mode, (int X, int Y) data) => new(VTQueryType.WIN, (int)mode, data);
 
@@ -302,13 +303,13 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
 
         var a1 = Arguments;
         var a2 = other.Arguments;
+
         if (a1.Count != a2.Count)
             return false;
 
-        for (var i = 0; i < a1.Count; i++) {
+        for (var i = 0; i < a1.Count; i++)
             if (a1[i] != a2[i])
                 return false;
-        }
 
         return true;
     }
@@ -317,8 +318,10 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
 
     public override int GetHashCode() {
         var hash = HashCode.Combine((int)_type, _mode);
+
         foreach (var arg in Arguments)
             hash = HashCode.Combine(hash, arg);
+
         return hash;
     }
 
@@ -349,8 +352,10 @@ public readonly struct VTQuery : IEquatable<VTQuery> {
             return true;
 
         var otherArgs = other.Arguments;
+
         return Arguments.Any(a => otherArgs.Contains(a));
     }
 
     #endregion
+
 }

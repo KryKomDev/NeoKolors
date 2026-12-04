@@ -48,7 +48,7 @@ public static class Enumerable {
             Func<TSource, bool> first,
             Func<TSource, bool> all
         ) {
-            var e = strings as TSource[] ?? strings.ToArray();
+            var e = strings as TSource[] ?? [.. strings];
 
             return e.Skip(1).All(all) && first(e.First());
         }
@@ -96,7 +96,7 @@ public static class Enumerable {
             if (allSelector is null)
                 throw new ArgumentNullException(nameof(allSelector));
 
-            var enumerable = strings as TSource[] ?? strings.ToArray();
+            var enumerable = strings as TSource[] ?? [.. strings];
 
             if (!enumerable.Any())
                 yield break;
@@ -143,7 +143,7 @@ public static class Enumerable {
         ///     or if <paramref name="startIndex" /> is greater than <paramref name="endIndex" />.
         /// </exception>
         public IEnumerable<TSource> InRange(int startIndex, int endIndex) {
-            var array = strings as TSource[] ?? strings.ToArray();
+            var array = strings as TSource[] ?? [.. strings];
 
             if (startIndex < 0 || startIndex >= array.Length)
                 throw new ArgumentOutOfRangeException(nameof(startIndex), "Start index is out of range.");
@@ -163,7 +163,7 @@ public static class Enumerable {
         /// </summary>
         public IEnumerable<IEnumerable<TSource>> Split(Predicate<TSource> predicate) {
             var lastIndex = 0;
-            var array     = strings as TSource[] ?? strings.ToArray();
+            var array     = strings as TSource[] ?? [.. strings];
 
             for (var i = 0; i < array.Length; i++) {
                 if (!predicate(array[i]))
@@ -511,6 +511,6 @@ public static class Enumerable {
 
         list.Add(array[lastIndex..]);
 
-        return list.ToArray();
+        return [.. list];
     }
 }

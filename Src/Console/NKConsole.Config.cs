@@ -161,30 +161,36 @@ public partial class NKConsole {
     }
 
     /// <summary>
-    ///     Configures the current input driver using a functional transformation of its configuration record.
+    ///     Configures the current input driver using a functional transformation of its
+    ///     configuration record.
     /// </summary>
-    /// <param name="configure">A function that transforms the current configuration record into an updated record (e.g. using a <c>with</c> expression).</param>
+    /// <param name="configure">
+    ///     A function that transforms the current configuration record into an
+    ///     updated record (e.g. using a <c>with</c> expression).
+    /// </param>
     public static void ConfigureInput(Func<InputDriverConfig, InputDriverConfig> configure) {
         ArgumentNullException.ThrowIfNull(configure);
         InputDriver.Config = configure(InputDriver.Config);
     }
 
     /// <summary>
-    ///     Configures the current input driver using a strongly-typed functional transformation of its configuration record.
+    ///     Configures the current input driver using a strongly-typed functional transformation of
+    ///     its configuration record.
     /// </summary>
     /// <typeparam name="TConfig">The driver configuration type.</typeparam>
-    /// <param name="configure">A function that transforms the current configuration record into an updated record.</param>
+    /// <param name="configure">
+    ///     A function that transforms the current configuration record into an
+    ///     updated record.
+    /// </param>
     public static void ConfigureInput<TConfig>(Func<TConfig, TConfig> configure) where TConfig : InputDriverConfig {
         ArgumentNullException.ThrowIfNull(configure);
-        if (InputDriver is IInputDriver<TConfig> typedDriver) {
+
+        if (InputDriver is IInputDriver<TConfig> typedDriver)
             typedDriver.Config = configure(typedDriver.Config);
-        }
-        else if (InputDriver.Config is TConfig typedConfig) {
+        else if (InputDriver.Config is TConfig typedConfig)
             InputDriver.Config = configure(typedConfig);
-        }
-        else {
+        else
             throw new InvalidCastException($"Current input driver config is of type {InputDriver.Config.GetType().Name}, not {typeof(TConfig).Name}");
-        }
     }
 
     #endregion

@@ -7,7 +7,7 @@ using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class List : IElement {
+public class List : IElementContainer {
     public Bindable<IReadOnlyList<IElement>> Items          { get; init; }
     public Bindable<ListPointGenerator>      PointGenerator { get; init; } = ListPoints.Bullet;
     public Bindable<NKStyle?>                PointStyle     { get; init; } = default;
@@ -195,4 +195,6 @@ public class List : IElement {
             currentY += itemHeight + gap;
         }
     }
+
+    public IEnumerable<IElement> GetChildren() => Items.AsT ?? [];
 }

@@ -46,10 +46,13 @@ public class SelectionListArgumentTests {
     internal void Reset_ShouldWorkProperly(DummyEnum[] values, DummyEnum[] defaultValues) {
         var a = SelectionListArgument<int>.FromEnum(defaultValues);
         a.Set(values);
-        var l = new List<DummyEnum>();
-        l.AddRange(defaultValues);
-        l.AddRange(values);
-        Assert.Equal(l.ToArray(), a.Value);
+
+        List<DummyEnum> l = [
+            .. defaultValues,
+            .. values
+        ];
+
+        Assert.Equal([.. l], a.Value);
         a.Reset();
         Assert.Equal(defaultValues, a.Value);
     }

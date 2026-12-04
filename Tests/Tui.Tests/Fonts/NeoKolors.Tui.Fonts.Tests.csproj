@@ -5,6 +5,7 @@
         <ProjectReference Include="..\..\..\Src\Tui\Core\NeoKolors.Tui.Core.csproj"/>
         <ProjectReference Include="..\..\..\Src\Tui\Fonts\NeoKolors.Tui.Fonts.csproj"/>
         <ProjectReference Include="..\..\..\Src\Tui\Fonts\Assets\NeoKolors.Tui.Fonts.Assets.csproj"/>
+        <ProjectReference Include="..\..\..\Tools\NKFont\NeoKolors.Tools.NKFont.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -14,6 +15,19 @@
 
     <ItemGroup>
         <EmbeddedResource Include="..\..\..\Src\Tui\Fonts\Assets\nkf\Dummy.nkf" Link="Dummy.nkf"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Update="Metriks" Version="2026.4.1-preview.1"/>
+        <PackageReference Update="Microsoft.NET.Test.Sdk" Version="18.12.0"/>
+        <PackageReference Update="MinVer" Version="8.0.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Update="xunit.runner.visualstudio" Version="4.0.1">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
     </ItemGroup>
 
 </Project>

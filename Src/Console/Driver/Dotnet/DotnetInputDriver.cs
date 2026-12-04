@@ -22,24 +22,24 @@ namespace NeoKolors.Console;
 public class DotnetInputDriver : IInputDriver<DotnetInputDriverConfig> {
     private static readonly NKLogger LOGGER = NKDebug.GetLogger("DotnetInputDriver");
 
-    public event MouseEventHandler?      Mouse    = delegate { };
-    public event KeyEventHandler?        Key      = delegate { };
-    public event FocusInEventHandler?    FocusIn  = delegate { };
-    public event FocusOutEventHandler?   FocusOut = delegate { };
-    public event ResizeEventHandler?     Resize   = delegate { };
-    public event PasteEventHandler?      Paste    = delegate { };
+    public event MouseEventHandler?      Mouse          = delegate { };
+    public event KeyEventHandler?        Key            = delegate { };
+    public event FocusInEventHandler?    FocusIn        = delegate { };
+    public event FocusOutEventHandler?   FocusOut       = delegate { };
+    public event ResizeEventHandler?     Resize         = delegate { };
+    public event PasteEventHandler?      Paste          = delegate { };
     public event VTQueryResponseHandler? VTQuery        = delegate { };
     public event VTQueryTimeoutHandler?  VTQueryTimeout = delegate { };
 
     private readonly record struct QueuedVTRequest(VTQuery Query, int Attempts);
 
-    private          bool                     _disposed = false;
-    private          Thread?                  _inputThread;
-    private          bool                     _isStopped = true;
-    private readonly DotnetAnsiParser         _parser;
-    private readonly LockObject               _queueLock    = new();
-    private readonly Queue<QueuedVTRequest>   _requestQueue = new();
-    private DotnetInputDriverConfig _config;
+    private          bool                    _disposed = false;
+    private          Thread?                 _inputThread;
+    private          bool                    _isStopped = true;
+    private readonly DotnetAnsiParser        _parser;
+    private readonly LockObject              _queueLock    = new();
+    private readonly Queue<QueuedVTRequest>  _requestQueue = new();
+    private          DotnetInputDriverConfig _config;
 
     private ReportedMouseEvents _activeMouseLevel    = ReportedMouseEvents.NONE;
     private MouseReportProtocol _activeMouseProtocol = MouseReportProtocol.X10;
@@ -62,14 +62,13 @@ public class DotnetInputDriver : IInputDriver<DotnetInputDriverConfig> {
         if (old == null || old.MouseReportLevel != current.MouseReportLevel || old.MouseReportProtocol != current.MouseReportProtocol)
             ApplyMouseReporting();
 
-        if (old == null || old.CtrlCForceQuits != current.CtrlCForceQuits) {
+        if (old == null || old.CtrlCForceQuits != current.CtrlCForceQuits)
             try {
                 Stdio.TreatControlCAsInput = !current.CtrlCForceQuits;
             }
             catch (Exception ex) {
                 LOGGER.Warn($"Failed to set TreatControlCAsInput: {ex.Message}");
             }
-        }
     }
 
     public DotnetInputDriver(DotnetInputDriverConfig? config = null) {
@@ -87,7 +86,7 @@ public class DotnetInputDriver : IInputDriver<DotnetInputDriverConfig> {
     }
 
     private void ApplyMouseReporting() {
-        var targetLevel = _config!.MouseReportLevel;
+        var targetLevel = _config.MouseReportLevel;
 
         var targetProtocol = targetLevel != ReportedMouseEvents.NONE
             ? _config.MouseReportProtocol
@@ -132,10 +131,12 @@ public class DotnetInputDriver : IInputDriver<DotnetInputDriverConfig> {
 
     public bool CancelVTQuery(VTQuery request) {
         lock (_queueLock) {
-            var list = _requestQueue.ToList();
+            var list    = _requestQueue.ToList();
             var removed = list.RemoveAll(q => q.Query.Equals(request)) > 0;
+
             if (removed) {
                 _requestQueue.Clear();
+
                 foreach (var item in list)
                     _requestQueue.Enqueue(item);
             }
@@ -235,7 +236,7 @@ public class DotnetInputDriver : IInputDriver<DotnetInputDriverConfig> {
         foreach (var item in currentRequests) {
             NKConsole.Write(item.Query.GetEscSeq());
 
-            var query = item.Query;
+            var query        = item.Query;
             var parserResult = _parser.Parse(in query, out var response);
 
             LOGGER.Debug(parserResult);

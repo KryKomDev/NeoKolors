@@ -29,7 +29,7 @@ public class SelectionListArgument<T> : IArgument<T[]>, IXsdArgument where T : n
                 throw new InvalidArgumentInputException("Default values must be in the list of values.");
 
         DefaultSelected = defaultSelected;
-        Selected        = new List<T>();
+        Selected        = [];
         Set(defaultSelected);
     }
 
@@ -39,17 +39,17 @@ public class SelectionListArgument<T> : IArgument<T[]>, IXsdArgument where T : n
     /// <param name="defaultValues">values that are selected by default</param>
     /// <typeparam name="TEnum">enum type</typeparam>
     public static SelectionListArgument<TEnum> FromEnum<TEnum>(params TEnum[] defaultValues) where TEnum : Enum {
-        List<TEnum> values = new();
+        List<TEnum> values = [];
 
         foreach (var v in Enum.GetValues(typeof(TEnum)))
             values.Add((TEnum)v);
 
-        return new SelectionListArgument<TEnum>(values.ToArray(), defaultValues);
+        return new SelectionListArgument<TEnum>([.. values], defaultValues);
     }
 
     void IArgument.       Set(object? value) => Set(value);
-    public T[]            Get()              => Selected.ToArray();
-    public void           Reset()            => Selected = DefaultSelected.ToList();
+    public T[]            Get()              => [.. Selected];
+    public void           Reset()            => Selected = [.. DefaultSelected];
     public IArgument<T[]> Clone()            => (IArgument<T[]>)MemberwiseClone();
 
     public void Set(string value) {
@@ -122,7 +122,7 @@ public class SelectionListArgument<T> : IArgument<T[]>, IXsdArgument where T : n
 
         T[] c = [];
         argument.Selected.CopyTo(c);
-        Selected = c.ToList();
+        Selected = [.. c];
     }
 
     /// <summary>

@@ -44,6 +44,11 @@ public readonly record struct RenderState {
     /// </summary>
     public Rect2D? ContextArea { get; init; }
 
+    /// <summary>
+    ///     The active OSC 8 hyperlink URL applied to drawn cells within this render scope.
+    /// </summary>
+    public string? LinkUrl { get; init; }
+
     public RenderState() {
         Origin        = Point2D.Zero;
         Clip          = null;
@@ -51,6 +56,7 @@ public readonly record struct RenderState {
         Style         = NKStyle.Default;
         AllowOverflow = false;
         ContextArea   = null;
+        LinkUrl       = null;
     }
 
     public RenderState(
@@ -59,7 +65,8 @@ public readonly record struct RenderState {
         int     zIndex,
         NKStyle style,
         bool    allowOverflow,
-        Rect2D? contextArea
+        Rect2D? contextArea,
+        string? linkUrl = null
     ) {
         Origin        = origin;
         Clip          = clip;
@@ -67,5 +74,6 @@ public readonly record struct RenderState {
         Style         = style;
         AllowOverflow = allowOverflow;
         ContextArea   = contextArea;
+        LinkUrl       = linkUrl;
     }
 }

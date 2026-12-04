@@ -1139,6 +1139,28 @@ public class RenderContextTests {
         Assert.NotEqual(customState, modified);
     }
 
+    [Fact]
+    public void PushLink_PropagatesLinkUrlToCanvasAndRestoresOnDispose() {
+        using var canvas  = new NKCharCanvas(20, 5);
+        var       context = new RenderContext(canvas);
+
+        Assert.Null(context.CurrentLinkUrl);
+
+        using (context.PushLink("https://example.com")) {
+            Assert.Equal("https://example.com", context.CurrentLinkUrl);
+            context.Draw(new AnsiString("Link"),             0, 0, 0);
+            context.Draw(new AnsiChar('!', NKStyle.Default), 4, 0, 0);
+        }
+
+        Assert.Null(context.CurrentLinkUrl);
+        context.Draw(new AnsiString("Plain"), 0, 1, 0);
+
+        for (var x = 0; x < 5; x++)
+            Assert.Equal("https://example.com", canvas.Data[x, 0].LinkUrl);
+
+        Assert.Null(canvas.Data[0, 1].LinkUrl);
+    }
+
     #endregion
 
     #region Spy / Mock Helper
@@ -1149,28 +1171,30 @@ public class RenderContextTests {
         public int                     Height => Size.Y;
         public IReadOnlyList2D<NKCell> Data   => null!;
 
-        public bool                                                                            CleanCalled            { get; private set; }
-        public (ICharCanvas Canvas, int X, int Y, int Z)?                                      LastDrawCanvas         { get; private set; }
-        public (AnsiChar C, int X, int Y, int Z)?                                              LastDrawChar           { get; private set; }
-        public (AnsiString Str, int X, int Y, int Z)?                                          LastDrawString         { get; private set; }
-        public (SKImage Image, int X, int Y, int W, int H, int Z, SKSamplingOptions Sampling)? LastDrawImage          { get; private set; }
-        public (AnsiChar C, int X, int Y, int Length, int Z)?                                  LastDrawVerticalLine   { get; private set; }
-        public (AnsiChar C, int X, int Y, int Length, int Z)?                                  LastDrawHorizontalLine { get; private set; }
-        public (AnsiChar C, int X, int Y, int Width, int Height, int Z)?                       LastDrawRect           { get; private set; }
-        public (NKBorderStyle Border, int X, int Y, int Width, int Height, int Z)?             LastDrawBorder         { get; private set; }
+        public bool                                                                                                                 CleanCalled            { get; private set; }
+        public (ICharCanvas Canvas, int X, int Y, int Z)?                                                                           LastDrawCanvas         { get; private set; }
+        public (AnsiChar C, int X, int Y, int Z)?                                                                                   LastDrawChar           { get; private set; }
+        public (AnsiString Str, int X, int Y, int Z)?                                                                               LastDrawString         { get; private set; }
+        public (SKImage Image, int X, int Y, int W, int H, int Z, SKSamplingOptions Sampling)?                                      LastDrawImage          { get; private set; }
+        public (AnsiChar C, int X, int Y, int Length, int Z)?                                                                       LastDrawVerticalLine   { get; private set; }
+        public (AnsiChar C, int X, int Y, int Length, int Z)?                                                                       LastDrawHorizontalLine { get; private set; }
+        public (AnsiChar C, int X, int Y, int Width, int Height, int Z)?                                                            LastDrawRect           { get; private set; }
+        public (NKBorderStyle Border, int X, int Y, int Width, int Height, int Z)?                                                  LastDrawBorder         { get; private set; }
+        public (Rect2D Area, float Factor, NKColor? ScrimColor, PopupBackdropEffect Effect, char DitherChar, bool DimPaletteAsRgb)? LastDim                { get; private set; }
 
         public void Resize(Size2D size) => Size = size;
         public void ResetZ()            { }
         public void Dispose()           { }
 
-        public void Draw(ICharCanvas            canvas, int xOffset, int yOffset, int z)                                                                          => LastDrawCanvas = (canvas, xOffset, yOffset, z);
-        public void Draw(AnsiChar               c,      int xOffset, int yOffset, int z)                                                                          => LastDrawChar = (c, xOffset, yOffset, z);
-        public void Draw(AnsiString             str,    int xOffset, int yOffset, int z)                                                                          => LastDrawString = (str, xOffset, yOffset, z);
-        public void Draw(SKImage                image,  int xOffset, int yOffset, int xSize,  int ySize, int zLayer, SKSamplingOptions samplingOptions = default) => LastDrawImage = (image, xOffset, yOffset, xSize, ySize, zLayer, samplingOptions);
-        public void DrawVerticalLine(AnsiChar   c,      int x,       int y,       int length, int z)             => LastDrawVerticalLine = (c, x, y, length, z);
-        public void DrawHorizontalLine(AnsiChar c,      int x,       int y,       int length, int z)             => LastDrawHorizontalLine = (c, x, y, length, z);
-        public void DrawRect(AnsiChar           c,      int x,       int y,       int width,  int height, int z) => LastDrawRect = (c, x, y, width, height, z);
-        public void DrawBorder(NKBorderStyle    border, int x,       int y,       int width,  int height, int z) => LastDrawBorder = (border, x, y, width, height, z);
+        public void Draw(ICharCanvas            canvas, int   xOffset,        int      yOffset,           int                 z)                                                                                                     => LastDrawCanvas = (canvas, xOffset, yOffset, z);
+        public void Draw(AnsiChar               c,      int   xOffset,        int      yOffset,           int                 z)                                                                                                     => LastDrawChar = (c, xOffset, yOffset, z);
+        public void Draw(AnsiString             str,    int   xOffset,        int      yOffset,           int                 z)                                                                                                     => LastDrawString = (str, xOffset, yOffset, z);
+        public void Draw(SKImage                image,  int   xOffset,        int      yOffset,           int                 xSize,                            int  ySize, int zLayer, SKSamplingOptions samplingOptions = default) => LastDrawImage = (image, xOffset, yOffset, xSize, ySize, zLayer, samplingOptions);
+        public void DrawVerticalLine(AnsiChar   c,      int   x,              int      y,                 int                 length,                           int  z)                                             => LastDrawVerticalLine = (c, x, y, length, z);
+        public void DrawHorizontalLine(AnsiChar c,      int   x,              int      y,                 int                 length,                           int  z)                                             => LastDrawHorizontalLine = (c, x, y, length, z);
+        public void DrawRect(AnsiChar           c,      int   x,              int      y,                 int                 width,                            int  height,           int  z)                      => LastDrawRect = (c, x, y, width, height, z);
+        public void DrawBorder(NKBorderStyle    border, int   x,              int      y,                 int                 width,                            int  height,           int  z)                      => LastDrawBorder = (border, x, y, width, height, z);
+        public void Dim(Rect2D                  area,   float factor = 0.35f, NKColor? scrimColor = null, PopupBackdropEffect effect = PopupBackdropEffect.DIM, char ditherChar = '░', bool dimPaletteAsRgb = true) => LastDim = (area, factor, scrimColor, effect, ditherChar, dimPaletteAsRgb);
 
         public void Clean() => CleanCalled = true;
     }

@@ -2,6 +2,8 @@
 // Copyright (c) 2025 KryKom
 
 
+using System.Globalization;
+
 namespace NeoKolors.Extensions;
 
 public static partial class NameConvertor {
@@ -46,12 +48,12 @@ public static partial class NameConvertor {
                 currentToken = "";
             }
 
-            currentToken += char.ToLower(c);
+            currentToken += char.ToLower(c, CultureInfo.InvariantCulture);
         }
 
         tokens.Add(currentToken);
 
-        return tokens.ToArray();
+        return [.. tokens];
     }
 
     private static string[] TokenizePascal(string str) {
@@ -65,59 +67,65 @@ public static partial class NameConvertor {
                 currentToken = "";
             }
 
-            currentToken += char.ToLower(c);
+            currentToken += char.ToLower(c, CultureInfo.InvariantCulture);
         }
 
         if (currentToken.Length > 0)
             tokens.Add(currentToken);
 
-        return tokens.ToArray();
+        return [.. tokens];
     }
 
     private static string[] TokenizeSnake(string str) {
-        return str.Split('_')
-            .Select(s => s.ToLower())
-            .Where(s => s.Length > 0)
-            .ToArray();
+        return [
+            .. str.Split('_')
+                .Select(s => s.ToLower(CultureInfo.InvariantCulture))
+                .Where(s => s.Length > 0)
+        ];
     }
 
     private static string[] TokenizeScreamingSnake(string str) {
-        return str.Split('_')
-            .Select(s => s.ToLower())
-            .Where(s => s.Length > 0)
-            .ToArray();
+        return [
+            .. str.Split('_')
+                .Select(s => s.ToLower(CultureInfo.InvariantCulture))
+                .Where(s => s.Length > 0)
+        ];
     }
 
     private static string[] TokenizeKebab(string str) {
-        return str.Split('-')
-            .Select(s => s.ToLower())
-            .Where(s => s.Length > 0)
-            .ToArray();
+        return [
+            .. str.Split('-')
+                .Select(s => s.ToLower(CultureInfo.InvariantCulture))
+                .Where(s => s.Length > 0)
+        ];
     }
 
     private static string[] TokenizeSpacedCamel(string str) {
-        return str.Split(' ')
-            .Select(s => s.ToLower())
-            .Where(s => s.Length > 0)
-            .ToArray();
+        return [
+            .. str.Split(' ')
+                .Select(s => s.ToLower(CultureInfo.InvariantCulture))
+                .Where(s => s.Length > 0)
+        ];
     }
 
     private static string[] TokenizeTrain(string str) {
-        return str.Split('-')
-            .Select(s => s.ToLower())
-            .Where(s => s.Length > 0)
-            .ToArray();
+        return [
+            .. str.Split('-')
+                .Select(s => s.ToLower(CultureInfo.InvariantCulture))
+                .Where(s => s.Length > 0)
+        ];
     }
 
     private static string FromTokensCamel(string[] tokens) {
         if (tokens.Length == 0)
             return string.Empty;
 
-        var result = tokens[0].ToLower();
+        var result = tokens[0].ToLower(CultureInfo.InvariantCulture);
 
         for (var i = 1; i < tokens.Length; i++)
             if (tokens[i].Length > 0)
-                result += char.ToUpper(tokens[i][0]) + tokens[i].Substring(1).ToLower();
+                result += char.ToUpper(tokens[i][0], CultureInfo.InvariantCulture) +
+                    tokens[i][1..].ToLower(CultureInfo.InvariantCulture);
 
         return result;
     }
@@ -130,37 +138,38 @@ public static partial class NameConvertor {
 
         foreach (var token in tokens)
             if (token.Length > 0)
-                result += char.ToUpper(token[0]) + token.Substring(1).ToLower();
+                result += char.ToUpper(token[0], CultureInfo.InvariantCulture) +
+                    token[1..].ToLower(CultureInfo.InvariantCulture);
 
         return result;
     }
 
     private static string FromTokensSnake(string[] tokens) {
-        return string.Join("_", tokens.Select(t => t.ToLower()));
+        return string.Join("_", tokens.Select(t => t.ToLower(CultureInfo.InvariantCulture)));
     }
 
     private static string FromTokensScreamingSnake(string[] tokens) {
-        return string.Join("_", tokens.Select(t => t.ToUpper()));
+        return string.Join("_", tokens.Select(t => t.ToUpper(CultureInfo.InvariantCulture)));
     }
 
     private static string FromTokensKebab(string[] tokens) {
-        return string.Join("-", tokens.Select(t => t.ToLower()));
+        return string.Join("-", tokens.Select(t => t.ToLower(CultureInfo.InvariantCulture)));
     }
 
     private static string FromTokensSpacedCamel(string[] tokens) {
         if (tokens.Length == 0)
             return string.Empty;
 
-        var result = tokens[0].ToLower();
+        var result = tokens[0].ToLower(CultureInfo.InvariantCulture);
 
         for (var i = 1; i < tokens.Length; i++)
             if (tokens[i].Length > 0)
-                result += " " + char.ToUpper(tokens[i][0]) + tokens[i].Substring(1).ToLower();
+                result += " " + char.ToUpper(tokens[i][0], CultureInfo.InvariantCulture) + tokens[i][1..].ToLower(CultureInfo.InvariantCulture);
 
         return result;
     }
 
     private static string FromTokensTrain(string[] tokens) {
-        return string.Join("-", tokens.Select(t => t.ToUpper()));
+        return string.Join("-", tokens.Select(t => t.ToUpper(CultureInfo.InvariantCulture)));
     }
 }

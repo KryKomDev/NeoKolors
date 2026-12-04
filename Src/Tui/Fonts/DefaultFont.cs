@@ -159,7 +159,7 @@ public class DefaultFont : IAsciiFont {
         if (bounds.SizeX <= 0 || bounds.SizeY <= 0)
             return;
 
-        var leading       = options.Spacing != null && options.Spacing.Leading > 0 ? options.Spacing.Leading : 1;
+        var leading       = options.Spacing is { Leading: > 0 } ? options.Spacing.Leading : 1;
         var letterSpacing = options.Spacing != null ? Math.Max(0, options.Spacing.LetterSpacing) : 0;
         var wordSpacing   = options.Spacing != null ? Math.Max(0, options.Spacing.WordSpacing) : 0;
 
@@ -285,7 +285,7 @@ public class DefaultFont : IAsciiFont {
             }
         }
 
-        return result.ToArray();
+        return [.. result];
 
         void WrapLine_Hard(AnsiString line) {
             var start = 0;
@@ -562,7 +562,7 @@ public class DefaultFont : IAsciiFont {
         if (width <= 0)
             return Size2D.Zero;
 
-        var leading       = options.Spacing != null && options.Spacing.Leading > 0 ? options.Spacing.Leading : 1;
+        var leading       = options.Spacing is { Leading: > 0 } ? options.Spacing.Leading : 1;
         var letterSpacing = options.Spacing != null ? Math.Max(0, options.Spacing.LetterSpacing) : 0;
         var wordSpacing   = options.Spacing != null ? Math.Max(0, options.Spacing.WordSpacing) : 0;
 

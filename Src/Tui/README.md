@@ -12,22 +12,29 @@ interactive mouse support, and modular application and game lifecycle engines.
 
 The TUI ecosystem is divided into focused modules:
 
-- **[NeoKolors.Tui.Core](Core/)**: Double-buffered `NKCharCanvas` and `NKCharScreen`, diff-based
-  ANSI flusher, custom border styling (`NKBorderStyle`), cell layering (`ZLayers`), profiler, and
-  spatial hit-maps (`HitMap`).
+- **[NeoKolors.Tui.Core](Core/)**: Double-buffered `NKCharCanvas`, `NKCharScreen`, and
+  `NKInlineScreen`, diff-based
+  ANSI flusher, scoped `RenderContext`, border/table styles (`NKBorderStyle`, `NKTableStyle`),
+  layout primitives (`Dimension`, `Sizing`, `Spacing`), reactivity (`Signal<T>`, `Bindable<T>`),
+  cell layering (`ZLayers`), profiler, and spatial hit-maps (`HitMap`).
 - **[NeoKolors.Tui.Elements](Elements/)**: Component tree featuring `Flex`, `Grid`, `Table`,
-  `Border`, `Button`, `List`, `Text`, and mouse event routing (`ElementsMouseDispatcher`).
+  `Border`, `Button`, `TextInput`, `NumberInput`, `Slider`, `SelectionList`, `SelectionGroup`,
+  `Dropdown`, `Popup`, `PopupWindow`, `ScrollViewer`, `List`, `Text`, `SpinnerElement`,
+  `ProgressBarElement`, `StatusElement`, and mouse/keyboard dispatchers.
 - **[NeoKolors.Tui.Lifecycle.Core](Lifecycle/Core/)**: Engine foundation with `ILifecycle`,
-  `LifecycleController`, `FrameClock`, `FixedTimestepAccumulator`, `DeltaTime`, and `SceneStack`.
+  `LifecycleController`, `FrameClock`, `FixedTimestepAccumulator`, `DeltaTime`, and
+  `SceneStack<TContext>`.
 - **[NeoKolors.Tui.Lifecycle.Apps](Lifecycle/Apps/)**: Application hosting infrastructure with
   `AppLifecycleHost`, `NKAppView`, activation state tracking, and throttled/lazy rendering loops.
+- **[NeoKolors.Tui.Lifecycle.Inline](Lifecycle/Inline/)**: Inline rendering host
+  (`InlineLifecycleHost`, `InlineContext`) for live console output without an alternate buffer.
 - **[NeoKolors.Tui.Lifecycle.Game2D](Lifecycle/Game2D/)**: 2D arcade terminal game loop, 2D camera
-  viewport, and multi-stage rendering pipelines.
-- **[NeoKolors.Tui.Lifecycle.Game3D](Lifecycle/Game3D/)**: 3D terminal graphics lifecycle
+  viewport, scene stack, and multi-stage rendering pipelines.
+- **[NeoKolors.Tui.Lifecycle.Game3D](Lifecycle/Game3D/)**: Planned 3D terminal graphics lifecycle
   abstractions and architecture plans.
 - **[NeoKolors.Tui.Fonts](Fonts/)**: Dynamic typography engine supporting XML V3 definitions,
-  MessagePack binary `.nkf` compilation, Figlet fonts, and font assets.
-- **[NeoKolors.Tui.Widgets](Widgets/)**: Standalone console widget controls.
+  MessagePack binary `.nkf` compilation, FIGlet fonts, and `NeoKolors.Tui.Fonts.Assets`.
+- **[NeoKolors.Tui.Widgets](Widgets/)**: Standalone inline console widget helpers (`NKWidgets`).
 
 ---
 
@@ -68,44 +75,42 @@ using NeoKolors.Tui.Lifecycle.Apps;
 Console.OutputEncoding = Encoding.UTF8;
 
 // 1. Setup screen, hit map, and lifecycle host
-var screen = new NKCharScreen(NKConsole.WindowSize);
+var size = NKConsole.WindowSize;
+var screen = new NKCharScreen(size.X > 0 ? size : new Size2D(80, 24));
 var hitMap = new HitMap();
 var mouseDispatcher = new ElementsMouseDispatcher();
 var host = new AppLifecycleHost();
 var loopStrategy = new ThrottledAppLoopStrategy { ActiveFps = 60 };
 
-int counter = 0;
+var counter = new Signal<int>(0);
 
 // 2. Define the UI builder
 IElement BuildUi() {
-    var container = new Flex {
-        Direction = FlexDirection.Column,
-        Justify = FlexJustify.Center,
-        Align = FlexAlign.Center,
-        Width = screen.Size.X,
-        Height = screen.Size.Y
-    };
+    var btn = Button.FromText(
+        $"  Clicked {counter.Value} Times  ",
+        onClick: _ => {
+            counter.Value++;
+            view.RootElement = BuildUi();
+            view.Invalidate();
+            loopStrategy.SignalWakeup();
+        },
+        normalStyle: new NKStyle(NKColor.White, NKColor.FromRgb(50, 70, 180), NKTextStyles.BOLD),
+        hoverStyle: new NKStyle(NKColor.White, NKColor.FromRgb(70, 110, 230), NKTextStyles.BOLD)
+    );
 
-    var btn = new Button {
-        Text = $"  Clicked {counter} Times  ",
-        NormalStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(50, 70, 180), TextStyles.Bold),
-        HoverStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(70, 110, 230), TextStyles.Bold)
-    };
+    var box = new Border(
+        element: btn,
+        style: NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180)),
+        padding: new Spacing(Dimension.Chars(1), Dimension.Chars(2))
+    );
 
-    btn.OnClick += () => {
-        counter++;
-        view.RootElement = BuildUi();
-        view.Invalidate();
-        loopStrategy.SignalWakeup();
-    };
-
-    var box = new Border(btn) {
-        Title = " Counter Dashboard ",
-        Style = NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180))
-    };
-
-    container.Add(box);
-    return container;
+    return new Flex(
+        children: new IElement[] { box },
+        direction: FlexDirection.COLUMN,
+        justifyContent: JustifyContent.CENTER,
+        alignItems: FlexAlign.CENTER,
+        sizing: new Sizing(Dimension.Chars(screen.Width), Dimension.Chars(screen.Height))
+    );
 }
 
 // 3. Create view presenter
@@ -119,7 +124,7 @@ NKConsole.Mouse += m => {
 };
 
 NKConsole.Key += k => {
-    if (k.Down && (k.Key == KeyCode.ESCAPE || k.Char == 'q'))
+    if (k.Down && (k.Key == KeyCode.ESCAPE || k.Char is 'q' or 'Q'))
         host.RequestClose();
 };
 
@@ -127,12 +132,15 @@ NKConsole.Key += k => {
 try {
     NKConsole.HideCursor();
     NKConsole.EnableAltBuffer();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.ALL;
+    NKConsole.StartInputInterception();
     host.Start();
 
-    while (host.State != LifecycleState.STOPPED) {
-        loopStrategy.Tick(host, view);
-    }
+    loopStrategy.Run(host, view);
 } finally {
+    host.Stop();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.NONE;
+    NKConsole.StopInputInterception();
     NKConsole.DisableAltBuffer();
     NKConsole.ShowCursor();
 }

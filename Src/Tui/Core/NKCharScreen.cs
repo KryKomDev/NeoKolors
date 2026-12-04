@@ -80,9 +80,10 @@ public class NKCharScreen : NKCharCanvas, ICharScreen {
         }
 
         _sb.Clear();
-        var prevStyle = NKStyle.Default;
-        var ys        = _data.YSize;
-        var xs        = _data.XSize;
+        var     prevStyle   = NKStyle.Default;
+        string? prevLinkUrl = null;
+        var     ys          = _data.YSize;
+        var     xs          = _data.XSize;
 
         for (var y = 0; y < ys; y++) {
             var isBehind = true;
@@ -97,21 +98,46 @@ public class NKCharScreen : NKCharCanvas, ICharScreen {
                 }
 
                 if (isBehind) {
+                    if (!string.IsNullOrEmpty(prevLinkUrl)) {
+                        _sb.Append(EscapeCodes.LINK_END);
+                        prevLinkUrl = null;
+                    }
+
                     _sb.Append($"\e[{y + 1};{x + 1}H");
                     isBehind = false;
                 }
 
-                if (cell.Style != prevStyle) {
-                    _sb.Append(NKStyle.GetEscSeq(prevStyle, cell.Style));
-                    prevStyle = cell.Style;
+                if (cell.LinkUrl != prevLinkUrl) {
+                    if (!string.IsNullOrEmpty(prevLinkUrl))
+                        _sb.Append(EscapeCodes.LINK_END);
+
+                    if (!string.IsNullOrEmpty(cell.LinkUrl))
+                        _sb.Append("\e]8;;").Append(cell.LinkUrl).Append("\e\\");
+
+                    prevLinkUrl = cell.LinkUrl;
+                }
+
+                var cellStyle = cell.Style with { InheritedStyles = NKTextStyles.NONE };
+
+                if (cellStyle != prevStyle) {
+                    _sb.Append(NKStyle.GetEscSeq(prevStyle, cellStyle));
+                    prevStyle = cellStyle;
                 }
 
                 var c = cell.Char;
                 _sb.Append(char.IsControl(c) || c == '\0' ? ' ' : c);
             }
+
+            if (!string.IsNullOrEmpty(prevLinkUrl)) {
+                _sb.Append(EscapeCodes.LINK_END);
+                prevLinkUrl = null;
+            }
         }
 
         if (_sb.Length > 0) {
+            if (!string.IsNullOrEmpty(prevLinkUrl))
+                _sb.Append(EscapeCodes.LINK_END);
+
             if (prevStyle != NKStyle.Default)
                 _sb.Append("\e[0m");
 

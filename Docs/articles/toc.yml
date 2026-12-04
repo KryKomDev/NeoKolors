@@ -1,26 +1,52 @@
 - name: Articles Overview
   href: index.md
+- name: Getting Started
+  href: Getting-Started.md
 - name: Project Structure
   href: Project-Structure.md
+- name: Tutorials
+  items:
+    - name: "1. Colors, Styles & AnsiStrings"
+      href: tutorials/01-Colors-Styles-and-AnsiStrings.md
+    - name: "2. Console Input, Logging & Exceptions"
+      href: tutorials/02-Console-Input-Logging-and-Exceptions.md
+    - name: "3. Extensions & Text Utilities"
+      href: tutorials/03-Extensions-and-Text-Utilities.md
+    - name: "4. Type-Safe Settings & XML Schemas"
+      href: tutorials/04-Settings-and-Configuration.md
+    - name: "5. TUI Quick-Start App"
+      href: ../../Src/Tui/Docs/Tutorial-Quickstart.md
+    - name: "6. TUI Layouts, Styling & Custom Elements"
+      href: tutorials/05-Tui-Layouts-Styling-and-Custom-Elements.md
+    - name: "7. TUI Forms, Focus & Popups"
+      href: tutorials/06-Tui-Forms-Focus-and-Popups.md
+    - name: "8. Inline Widgets & Live Console UI"
+      href: tutorials/07-Inline-Widgets-and-Live-Console.md
+    - name: "9. 2D Terminal Game Development"
+      href: tutorials/08-Game2D-Development.md
+    - name: "10. Custom Fonts & Typography"
+      href: ../../Src/Tui/Docs/Fonts/Tutorial-Custom-Fonts.md
+    - name: "11. nkfont CLI Workflow"
+      href: tutorials/09-NKFont-CLI-Workflow.md
 - name: NeoKolors.Common
   items:
     - name: Common Overview
       href: ../../Src/Common/Docs/Common-Overview.md
-    - name: Ansi String Style Encoding
+    - name: AnsiString & AnsiStringBuilder
       href: ../../Src/Common/Docs/Eng/Ansi-String.md
     - name: NKColor Deep Dive
       href: ../../Src/Common/Docs/NKColor.md
-    - name: NKStyle Deep Dive
+    - name: NKStyle & NKUnderlineStyle
       href: ../../Src/Common/Docs/NKStyle.md
     - name: Sixel Graphics
       href: ../../Src/Common/Docs/SixelConverter.md
-    - name: Color Palettes
+    - name: Color Palettes & Generator
       href: ../../Src/Common/Docs/NKPalette.md
     - name: NKConsoleColor
       href: ../../Src/Common/Docs/NKConsoleColor.md
-    - name: Text Styles and Effects
+    - name: Text Styles & StringEffects
       href: ../../Src/Common/Docs/TextStyles.md
-    - name: Binary Serialization & Class Updates
+    - name: Binary Serialization & Surrogates
       href: ../../Src/Common/Docs/Serialization-Guide.md
 - name: NeoKolors.Console
   items:
@@ -32,21 +58,21 @@
       href: ../../Src/Console/Docs/Logging.md
     - name: Exception Formatting
       href: ../../Src/Console/Docs/Exception-Formatter.md
-    - name: NKConsole Driver
+    - name: NKConsole API Reference
       href: ../../Src/Console/Docs/NKConsole.md
     - name: NKLogger Detailed
       href: ../../Src/Console/Docs/NKLogger.md
-    - name: LoggerConfig
+    - name: Logger Configuration
       href: ../../Src/Console/Docs/LoggerConfig.md
-    - name: LogFileConfig
+    - name: Log File Configuration
       href: ../../Src/Console/Docs/LogFileConfig.md
 - name: NeoKolors.Extensions
   items:
     - name: Extensions Overview
       href: ../../Src/Extensions/Docs/Extensions-Overview.md
-    - name: List2D Grid Utility
+    - name: 2D Grid & Collection Utilities
       href: ../../Src/Extensions/Docs/List2D.md
-    - name: String Extensions
+    - name: String & Char Extensions
       href: ../../Src/Extensions/Docs/String-Extensions.md
 - name: NeoKolors.Settings
   items:
@@ -58,12 +84,12 @@
       href: ../../Src/Tui/Docs/Tui-Overview.md
     - name: Quick-Start Tutorial
       href: ../../Src/Tui/Docs/Tutorial-Quickstart.md
-    - name: Application Lifecycle & Hosting
-      href: ../../Src/Tui/Docs/Application/Application-Lifecycle.md
+    - name: Core Canvas, Screen & RenderContext
+      href: ../../Src/Tui/Docs/Core/Canvas-and-Screen.md
+    - name: Styling, Borders & Coloring
+      href: ../../Src/Tui/Docs/Styles/Styling-System.md
     - name: Elements Suite
       href: ../../Src/Tui/Elements/README.md
-    - name: Core Canvas & Screen
-      href: ../../Src/Tui/Docs/Core/Canvas-and-Screen.md
     - name: Elements Hierarchy Spec
       href: ../../Src/Tui/Docs/Elements/Type-Hierarchy.md
     - name: Layout Computation
@@ -72,10 +98,16 @@
           href: ../../Src/Tui/Docs/Layout/Layout-Computation-Methods.md
         - name: Computation Phases
           href: ../../Src/Tui/Docs/Layout/Layout-Computation-Phases.md
+    - name: Widgets Suite
+      href: ../../Src/Tui/Widgets/README.md
+    - name: Generators & Analyzers
+      href: ../../Src/Tui/Generators/README.md
     - name: Fonts Engine
       items:
         - name: Fonts Overview
           href: ../../Src/Tui/Docs/Fonts/Fonts-Overview.md
+        - name: Built-in Font Assets
+          href: ../../Src/Tui/Fonts/Assets/README.md
         - name: Creating Custom Fonts
           href: ../../Src/Tui/Docs/Fonts/Tutorial-Custom-Fonts.md
         - name: Builtin Font Compilation
@@ -96,6 +128,10 @@
       href: ../../Src/Tui/Lifecycle/Core/README.md
     - name: Application Hosting & Loop Strategies
       href: ../../Src/Tui/Lifecycle/Apps/README.md
+    - name: Application Lifecycle Guide
+      href: ../../Src/Tui/Docs/Application/Application-Lifecycle.md
+    - name: Inline Lifecycle Host
+      href: ../../Src/Tui/Lifecycle/Inline/README.md
     - name: 2D Game Loop Engine
       href: ../../Src/Tui/Lifecycle/Game2D/README.md
     - name: 3D Architecture Plan

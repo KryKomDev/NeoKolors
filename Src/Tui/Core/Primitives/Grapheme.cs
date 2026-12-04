@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace NeoKolors.Tui.Core;
 
 [StructLayout(LayoutKind.Explicit, Size = 9)]
-file readonly unsafe struct Grapheme {
+file readonly struct Grapheme {
 
     private enum GFlags : byte {
         SINGLE,

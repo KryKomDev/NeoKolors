@@ -150,7 +150,6 @@ try {
     NKConsole.HideCursor();
     NKConsole.EnableAltBuffer();
     NKConsole.ResetModes(EscapeCodes.DecMode.AUTOWRAP);
-    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.NONE;
     NKConsole.StartInputInterception();
 
     game.Start();

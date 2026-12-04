@@ -93,7 +93,9 @@ public class NKCharCanvas : ICharCanvas {
         }
     }
 
-    public void Draw(AnsiChar c, int xOffset, int yOffset, int z) {
+    public void Draw(AnsiChar c, int xOffset, int yOffset, int z) => Draw(c, xOffset, yOffset, z, null);
+
+    public void Draw(AnsiChar c, int xOffset, int yOffset, int z, string? linkUrl) {
         if (xOffset < 0      ||
             yOffset < 0      ||
             xOffset >= XSize ||
@@ -104,12 +106,16 @@ public class NKCharCanvas : ICharCanvas {
 
         ClearCluster(xOffset, yOffset);
 
-        var cell = new NKCell(c, NKCellFlags.SINGLE);
-        _data[xOffset, yOffset] = cell with { Style = _data[xOffset, yOffset].Style.With(cell.Style) };
+        var cell = new NKCell(c, NKCellFlags.SINGLE, linkUrl);
+        _data[xOffset, yOffset] = cell with { Style = MergeCanvasStyle(_data[xOffset, yOffset].Style, cell.Style) };
         _zLay[xOffset, yOffset] = z;
     }
 
-    public void Draw(AnsiString str, int xOffset, int yOffset, int z) {
+    public void Draw(AnsiString str, int xOffset, int yOffset, int z) => Draw(str, xOffset, yOffset, z, null, null);
+
+    public void Draw(AnsiString str, int xOffset, int yOffset, int z, NKStyle? ambientStyle) => Draw(str, xOffset, yOffset, z, ambientStyle, null);
+
+    public void Draw(AnsiString str, int xOffset, int yOffset, int z, NKStyle? ambientStyle, string? linkUrl) {
         if (AnsiString.IsNullOrEmpty(str) || yOffset >= YSize)
             return;
 
@@ -117,6 +123,8 @@ public class NKCharCanvas : ICharCanvas {
 
         if (yOffset + lines.Length < 0)
             return;
+
+        var effectiveLink = linkUrl ?? str.LinkUrl;
 
         for (var y = yOffset.BottomClamp(0); y < (yOffset + lines.Length).TopClamp(YSize); y++) {
             var line = lines[y - yOffset];
@@ -134,7 +142,16 @@ public class NKCharCanvas : ICharCanvas {
                     continue;
 
                 var cell = cells[x - xOffset];
-                _data[x, y] = cell with { Style = _data[x, y].Style.With(cell.Style) };
+
+                var cellStyle = ambientStyle.HasValue
+                    ? RenderContext.ApplyAmbientStyle(ambientStyle.Value, cell.Style)
+                    : cell.Style;
+
+                _data[x, y] = cell with {
+                    Style = MergeCanvasStyle(_data[x, y].Style, cellStyle),
+                    LinkUrl = effectiveLink ?? cell.LinkUrl
+                };
+
                 _zLay[x, y] = z;
             }
         }
@@ -168,7 +185,9 @@ public class NKCharCanvas : ICharCanvas {
         }
     }
 
-    public void DrawVerticalLine(AnsiChar c, int x, int y, int length, int z) {
+    public void DrawVerticalLine(AnsiChar c, int x, int y, int length, int z) => DrawVerticalLine(c, x, y, length, z, null);
+
+    public void DrawVerticalLine(AnsiChar c, int x, int y, int length, int z, string? linkUrl) {
         if (x < 0 || x >= XSize || y < 0 || y >= YSize)
             return;
 
@@ -176,13 +195,15 @@ public class NKCharCanvas : ICharCanvas {
             if (_zLay[x, yi] > z)
                 continue;
 
-            var cell = new NKCell(c, NKCellFlags.SINGLE);
-            _data[x, yi] = cell with { Style = _data[x, yi].Style.With(cell.Style) };
+            var cell = new NKCell(c, NKCellFlags.SINGLE, linkUrl);
+            _data[x, yi] = cell with { Style = MergeCanvasStyle(_data[x, yi].Style, cell.Style) };
             _zLay[x, yi] = z;
         }
     }
 
-    public void DrawHorizontalLine(AnsiChar c, int x, int y, int length, int z) {
+    public void DrawHorizontalLine(AnsiChar c, int x, int y, int length, int z) => DrawHorizontalLine(c, x, y, length, z, null);
+
+    public void DrawHorizontalLine(AnsiChar c, int x, int y, int length, int z, string? linkUrl) {
         if (y < 0 || y >= YSize || x >= XSize || x + length < 0)
             return;
 
@@ -196,15 +217,201 @@ public class NKCharCanvas : ICharCanvas {
             if (_zLay[xi, y] > z)
                 continue;
 
-            var cell = new NKCell(c, NKCellFlags.SINGLE);
-            _data[xi, y] = cell with { Style = _data[xi, y].Style.With(cell.Style) };
+            var cell = new NKCell(c, NKCellFlags.SINGLE, linkUrl);
+            _data[xi, y] = cell with { Style = MergeCanvasStyle(_data[xi, y].Style, cell.Style) };
             _zLay[xi, y] = z;
         }
     }
 
-    public void DrawRect(AnsiChar c, int x, int y, int width, int height, int z) {
+    public void DrawRect(AnsiChar c, int x, int y, int width, int height, int z) => DrawRect(c, x, y, width, height, z, null);
+
+    public void DrawRect(AnsiChar c, int x, int y, int width, int height, int z, string? linkUrl) {
         for (var yi = y.BottomClamp(0); yi < (y + height).TopClamp(YSize); yi++)
-            DrawHorizontalLine(c, x, yi, width, z);
+            DrawHorizontalLine(c, x, yi, width, z, linkUrl);
+    }
+
+    public void Dim(
+        Rect2D              area,
+        float               factor          = 0.35f,
+        NKColor?            scrimColor      = null,
+        PopupBackdropEffect effect          = PopupBackdropEffect.DIM,
+        char                ditherChar      = '░',
+        bool                dimPaletteAsRgb = true
+    ) {
+        if (effect == PopupBackdropEffect.NONE)
+            return;
+
+        var targetScrim = scrimColor ?? NKColor.FromRgb(10, 10, 16);
+        var scrimR      = 10;
+        var scrimG      = 10;
+        var scrimB      = 16;
+
+        if (targetScrim.IsRgb) {
+            var raw = targetScrim.AsRgb;
+            scrimR = (int)((raw >> 16) & 0xff);
+            scrimG = (int)((raw >> 8)  & 0xff);
+            scrimB = (int)(raw         & 0xff);
+        }
+        else if (targetScrim.IsPalette) {
+            var (sr, sg, sb) = NKPaletteResolver.GetRgbComponents(targetScrim.AsPalette);
+            scrimR           = sr;
+            scrimG           = sg;
+            scrimB           = sb;
+            targetScrim      = NKColor.FromRgb((byte)scrimR, (byte)scrimG, (byte)scrimB);
+        }
+
+        var clampedFactor = Math.Clamp(factor, 0.0f, 1.0f);
+        var xStart        = Math.Max(0, area.LowerX);
+        var yStart        = Math.Max(0, area.LowerY);
+        var xEnd          = Math.Min(XSize, area.HigherX);
+        var yEnd          = Math.Min(YSize, area.HigherY);
+
+        if (xStart >= xEnd || yStart >= yEnd)
+            return;
+
+        for (var y = yStart; y < yEnd; y++)
+        for (var x = xStart; x < xEnd; x++) {
+            var cell = _data[x, y];
+
+            if (cell.Flags.GetIsTransparent())
+                continue;
+
+            switch (effect) {
+                case PopupBackdropEffect.SOLID: _data[x, y] = new NKCell(ditherChar, new NKStyle(targetScrim, targetScrim)); break;
+
+                case PopupBackdropEffect.FAINT: {
+                    var style = cell.Style;
+                    _data[x, y] = cell with { Style = style with { Styles = style.Styles | NKTextStyles.FAINT } };
+
+                    break;
+                }
+
+                case PopupBackdropEffect.DITHER: {
+                    if ((x + y) % 2 == 1 && ditherChar != ' ')
+                        _data[x, y] = new NKCell(ditherChar, new NKStyle(targetScrim, targetScrim));
+                    else
+                        _data[x, y] = DimCell(cell, clampedFactor, scrimR, scrimG, scrimB, targetScrim, dimPaletteAsRgb);
+
+                    break;
+                }
+
+                case PopupBackdropEffect.DIM:
+                default:
+                    _data[x, y] = DimCell(cell, clampedFactor, scrimR, scrimG, scrimB, targetScrim, dimPaletteAsRgb);
+
+                    break;
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static NKCell DimCell(
+        NKCell  cell,
+        float   factor,
+        int     scrimR,
+        int     scrimG,
+        int     scrimB,
+        NKColor targetScrim,
+        bool    dimPaletteAsRgb
+    ) {
+        var style = cell.Style;
+
+        // Dim Foreground
+        var     fColor = style.FColor;
+        NKColor newFColor;
+
+        if (fColor.IsRgb) {
+            var raw = fColor.AsRgb;
+            var r   = (int)((raw >> 16) & 0xff);
+            var g   = (int)((raw >> 8)  & 0xff);
+            var b   = (int)(raw         & 0xff);
+
+            var nr = (byte)Math.Clamp((int)(r * factor + scrimR * (1f - factor)), 0, 255);
+            var ng = (byte)Math.Clamp((int)(g * factor + scrimG * (1f - factor)), 0, 255);
+            var nb = (byte)Math.Clamp((int)(b * factor + scrimB * (1f - factor)), 0, 255);
+            newFColor = NKColor.FromRgb(nr, ng, nb);
+        }
+        else if (fColor.IsPalette) {
+            if (dimPaletteAsRgb) {
+                var (r, g, b) = NKPaletteResolver.GetRgbComponents(fColor.AsPalette);
+                var nr = (byte)Math.Clamp((int)(r * factor + scrimR * (1f - factor)), 0, 255);
+                var ng = (byte)Math.Clamp((int)(g * factor + scrimG * (1f - factor)), 0, 255);
+                var nb = (byte)Math.Clamp((int)(b * factor + scrimB * (1f - factor)), 0, 255);
+                newFColor = NKColor.FromRgb(nr, ng, nb);
+            }
+            else {
+                newFColor = DimPaletteColor(fColor.AsPalette);
+            }
+        }
+        else {
+            // Default text color
+            var (r, g, b) = NKPaletteResolver.GetRgbComponents(NKConsoleColor.WHITE);
+            var nr = (byte)Math.Clamp((int)(r * factor + scrimR * (1f - factor)), 0, 255);
+            var ng = (byte)Math.Clamp((int)(g * factor + scrimG * (1f - factor)), 0, 255);
+            var nb = (byte)Math.Clamp((int)(b * factor + scrimB * (1f - factor)), 0, 255);
+            newFColor = NKColor.FromRgb(nr, ng, nb);
+        }
+
+        // Dim Background
+        var     bColor = style.BColor;
+        NKColor newBColor;
+
+        if (bColor.IsRgb) {
+            var raw = bColor.AsRgb;
+            var r   = (int)((raw >> 16) & 0xff);
+            var g   = (int)((raw >> 8)  & 0xff);
+            var b   = (int)(raw         & 0xff);
+
+            var nr = (byte)Math.Clamp((int)(r * factor + scrimR * (1f - factor)), 0, 255);
+            var ng = (byte)Math.Clamp((int)(g * factor + scrimG * (1f - factor)), 0, 255);
+            var nb = (byte)Math.Clamp((int)(b * factor + scrimB * (1f - factor)), 0, 255);
+            newBColor = NKColor.FromRgb(nr, ng, nb);
+        }
+        else if (bColor.IsPalette) {
+            if (dimPaletteAsRgb) {
+                var (r, g, b) = NKPaletteResolver.GetRgbComponents(bColor.AsPalette);
+                var nr = (byte)Math.Clamp((int)(r * factor + scrimR * (1f - factor)), 0, 255);
+                var ng = (byte)Math.Clamp((int)(g * factor + scrimG * (1f - factor)), 0, 255);
+                var nb = (byte)Math.Clamp((int)(b * factor + scrimB * (1f - factor)), 0, 255);
+                newBColor = NKColor.FromRgb(nr, ng, nb);
+            }
+            else {
+                newBColor = DimPaletteColor(bColor.AsPalette);
+            }
+        }
+        else {
+            newBColor = targetScrim;
+        }
+
+        return cell with {
+            Style = style with {
+                FColor = newFColor,
+                BColor = newBColor,
+                Styles = style.Styles | NKTextStyles.FAINT
+            }
+        };
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static NKConsoleColor DimPaletteColor(NKConsoleColor color) =>
+        color switch {
+            NKConsoleColor.WHITE or NKConsoleColor.GRAY => NKConsoleColor.DARK_GRAY,
+            NKConsoleColor.CYAN                         => NKConsoleColor.DARK_CYAN,
+            NKConsoleColor.BLUE                         => NKConsoleColor.DARK_BLUE,
+            NKConsoleColor.GREEN                        => NKConsoleColor.DARK_GREEN,
+            NKConsoleColor.RED                          => NKConsoleColor.DARK_RED,
+            NKConsoleColor.YELLOW                       => NKConsoleColor.DARK_YELLOW,
+            NKConsoleColor.MAGENTA                      => NKConsoleColor.DARK_MAGENTA,
+            _                                           => NKConsoleColor.BLACK
+        };
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static NKStyle MergeCanvasStyle(NKStyle canvasStyle, NKStyle incomingStyle) {
+        var style = incomingStyle.BColor.IsDefault
+            ? incomingStyle with { BColor = NKColor.Inherit }
+            : incomingStyle;
+
+        return canvasStyle.With(style);
     }
 
     #endregion

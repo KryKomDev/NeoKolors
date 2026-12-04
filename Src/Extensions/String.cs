@@ -56,7 +56,7 @@ public static class String {
                 return "";
 
             if (s.Length == 1)
-                return s.ToUpper();
+                return s.ToUpper(CultureInfo.InvariantCulture);
 
             var words = s.Split(' ');
 
@@ -69,7 +69,7 @@ public static class String {
                 if (letters.Length <= 0)
                     continue;
 
-                letters[0] = char.ToUpper(letters[0]);
+                letters[0] = char.ToUpper(letters[0], CultureInfo.InvariantCulture);
                 words[i]   = new string(letters);
             }
 
@@ -178,7 +178,7 @@ public static class String {
             else if (lastBreak == s.Length && s.Length > 0 && s[^1] is '\n' or '\r')
                 lines.Add("");
 
-            return lines.ToArray();
+            return [.. lines];
         }
 
         /// <summary>
@@ -710,7 +710,7 @@ public static class String {
                 case 9: output += "IX"; break;
             }
 
-            return lowercase ? output.ToLower() : output;
+            return lowercase ? output.ToLower(CultureInfo.InvariantCulture) : output;
         }
 
         public static bool IsNewLine(string s) => s is "\n\r" or "\n" or "\r";

@@ -48,12 +48,12 @@ public class MultiSelectArgument<T> : IArgument<T[]> where T : notnull {
     /// <typeparam name="TEnum">the type of enum</typeparam>
     /// <returns>new multi-select argument</returns>
     public static MultiSelectArgument<TEnum> FromEnum<TEnum>(params TEnum[] defaultValues) where TEnum : Enum {
-        List<TEnum> values = new();
+        List<TEnum> values = [];
 
         foreach (var v in Enum.GetValues(typeof(TEnum)))
             values.Add((TEnum)v);
 
-        return new MultiSelectArgument<TEnum>(values.ToArray(), defaultValues);
+        return new MultiSelectArgument<TEnum>([.. values], defaultValues);
     }
 
     void IArgument.Set(object? value) => Set(value);
@@ -62,14 +62,14 @@ public class MultiSelectArgument<T> : IArgument<T[]> where T : notnull {
     ///     returns the selected values
     /// </summary>
     public T[] Get() {
-        List<T> selected = new();
+        List<T> selected = [];
         var     a        = Choices.Keys.ToArray();
 
         for (var i = 0; i < Selected.Length; i++)
             if (Selected[i])
                 selected.Add(a[i]);
 
-        return selected.ToArray();
+        return [.. selected];
     }
 
     /// <summary>
@@ -182,7 +182,7 @@ public class MultiSelectArgument<T> : IArgument<T[]> where T : notnull {
 
     object IArgument.Get() => Get();
 
-    public T[]            GetDefault() => Choices.Where(c => Selected[c.Value]).Select(c => c.Key).ToArray();
+    public T[]            GetDefault() => [.. Choices.Where(c => Selected[c.Value]).Select(c => c.Key)];
     object IArgument.     GetDefault() => GetDefault();
     void IArgument.       Reset()      => Reset();
     public IArgument<T[]> Clone()      => (IArgument<T[]>)MemberwiseClone();

@@ -3,14 +3,11 @@
 // Copyright (c) 2025 KryKom
 //
 
-using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using System.Text;
 using JetBrains.Annotations;
 using Metriks;
 using NeoKolors.Common;
-using NeoKolors.Extensions;
 using SkiaSharp;
 
 namespace NeoKolors.Console;
@@ -156,7 +153,7 @@ public static partial class NKConsole {
     /// <param name="colors">The colors to be applied to the string.</param>
     [StringFormatMethod(nameof(s))]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void WriteF(string s, params NKColor[] colors) => OutputDriver.Write(s, colors.Cast<object?>().ToArray());
+    public static void WriteF(string s, params NKColor[] colors) => OutputDriver.Write(s, [.. colors.Cast<object?>()]);
 
 
     // --- --- let there begin WriteLine implementations --- ---
@@ -227,7 +224,7 @@ public static partial class NKConsole {
     /// </param>
     [StringFormatMethod(nameof(s))]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void WriteLineF(string s, params NKColor[] colors) => OutputDriver.WriteLine(s, colors.Cast<object?>().ToArray());
+    public static void WriteLineF(string s, params NKColor[] colors) => OutputDriver.WriteLine(s, [.. colors.Cast<object?>()]);
 
 
     /// <summary>
@@ -285,7 +282,7 @@ public static partial class NKConsole {
     [StringFormatMethod(nameof(s))]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [SuppressMessage("ReSharper", "InconsistentNaming")]
-    public static void WriteBF(string s, params NKColor[] colors) => OutputDriver.Write(s, colors.Cast<object?>().ToArray());
+    public static void WriteBF(string s, params NKColor[] colors) => OutputDriver.Write(s, [.. colors.Cast<object?>()]);
 
 
     /// <summary>
@@ -343,7 +340,7 @@ public static partial class NKConsole {
     [StringFormatMethod(nameof(s))]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [SuppressMessage("ReSharper", "InconsistentNaming")]
-    public static void WriteLineBF(string s, params NKColor[] colors) => OutputDriver.WriteLine(s, colors.Cast<object?>().ToArray());
+    public static void WriteLineBF(string s, params NKColor[] colors) => OutputDriver.WriteLine(s, [.. colors.Cast<object?>()]);
 
 
     /// <summary>
@@ -484,7 +481,7 @@ public static partial class NKConsole {
     /// <param name="st">style to be applied</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteLine(char s, NKStyle st) => OutputDriver.WriteLine(s.AddStyle(st));
-    
+
 
     /// <summary>
     ///     Moves the cursor to the specified position relatively to the current position.

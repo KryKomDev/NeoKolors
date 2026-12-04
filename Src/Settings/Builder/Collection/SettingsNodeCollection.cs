@@ -56,10 +56,10 @@ public class SettingsNodeCollection<TResult> : ISettingsNodeCollection<TResult> 
 
     public SettingsNodeInfo<TResult>[] Nodes {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _nodes.ToArray();
+        get => [.. _nodes];
     }
 
-    SettingsNodeInfo[] ISettingsNodeCollection.Nodes => _nodes.Select(n => new SettingsNodeInfo(n.Name, n.Node, n.Description)).ToArray();
+    SettingsNodeInfo[] ISettingsNodeCollection.Nodes => [.. _nodes.Select(n => new SettingsNodeInfo(n.Name, n.Node, n.Description))];
 
     IEnumerator<SettingsNodeInfo> IEnumerable<SettingsNodeInfo>.GetEnumerator() => _nodes.Select(n => new SettingsNodeInfo(n.Name, n.Node, n.Description)).GetEnumerator();
 
@@ -91,7 +91,7 @@ public class SettingsNodeCollection : ISettingsNodeCollection {
 
     public SettingsNodeInfo[] Nodes {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _nodes.ToArray();
+        get => [.. _nodes];
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

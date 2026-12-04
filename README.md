@@ -28,28 +28,30 @@ lifecycles.
 
 The NeoKolors ecosystem is organized into specialized libraries:
 
-| Package                              | Description                                                                                                                                                                               | NuGet Latest Release                                                                                                                                                    |
-|:-------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **`NeoKolors.Common`**               | Core color models (`NKColor`, RGB TrueColor, 256 colors), bit-packed styles (`NKStyle`), Sixel raster graphics, and ANSI strings.                                                         | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Common?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Common)                             |
-| **`NeoKolors.Console`**              | Low-level cross-platform terminal driver (Linux native `epoll`/`termios`, Windows API, .NET fallback), structured logging (`NKLogger`), and stack trace formatter (`ExceptionFormatter`). | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Console?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Console)                           |
-| **`NeoKolors.Extensions`**           | High-performance utilities: word chopping (`Chop`), plain text length calculation, 2D array grid helpers (`List2D`), and naming case converters.                                          | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Extensions?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Extensions)                     |
-| **`NeoKolors.Settings`**             | Type-safe settings builder and parser engine with nested node trees, argument validation, and option merging.                                                                             | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Settings?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Settings)                         |
-| **`NeoKolors.Tui.Core`**             | Double-buffered character canvas (`NKCharCanvas`), diff-based screen presenter (`NKCharScreen`), border styles, profiler, and spatial hit-maps (`HitMap`).                                | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Core?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Core)                         |
-| **`NeoKolors.Tui.Elements`**         | Declarative UI component tree: `Flex`, `Grid`, `Table`, `Border`, `Button`, `List`, `Text`, and mouse event dispatching.                                                                  | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Elements?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Elements)                 |
-| **`NeoKolors.Tui.Lifecycle.Core`**   | Foundation lifecycle controller (`ILifecycle`, `LifecycleController`), high-precision frame clock (`FrameClock`), fixed-timestep accumulator, and scene stack.                            | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Lifecycle.Core?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Lifecycle.Core)     |
-| **`NeoKolors.Tui.Lifecycle.Apps`**   | Interactive application host (`AppLifecycleHost`), view presenter (`NKAppView`), focus tracking, and throttled/lazy rendering loop strategies.                                            | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Lifecycle.Apps?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Lifecycle.Apps)     |
-| **`NeoKolors.Tui.Lifecycle.Game2D`** | 2D terminal game loop engine (`Game2DLoop`), 2D camera viewport (`Camera2D`), and multi-stage rendering pipeline (`Render2DPipeline`).                                                    | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Lifecycle.Game2D?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Lifecycle.Game2D) |
-| **`NeoKolors.Tui.Lifecycle.Game3D`** | 3D terminal graphics lifecycle and viewport architecture abstractions.                                                                                                                    | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Lifecycle.Game3D?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Lifecycle.Game3D) |
-| **`NeoKolors.Tui.Fonts`**            | Terminal typography engine supporting XML V3 definitions, MessagePack binary `.nkf` compilation, Figlet fonts, and dynamic kerning.                                                       | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Fonts?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Fonts)                       |
-| **`NeoKolors.Tui.Fonts.Assets`**     | Pre-compiled built-in font assets (such as `Bytesized` and `Future`) embedded as binary resources.                                                                                        | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tui.Fonts.Assets?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tui.Fonts.Assets)         |
-| **`NeoKolors.Tools.NKFont`**         | Global CLI tool (`nkfont`) to inspect, create, compile, and preview custom terminal fonts.                                                                                                | [![NuGet](https://img.shields.io/nuget/v/NeoKolors.Tools.NKFont?style=flat-square&color=e051c6)](https://www.nuget.org/packages/NeoKolors.Tools.NKFont)                 |
+| Package                              | Description                                                                                                                                                                               |
+|:-------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **`NeoKolors.Common`**               | Core color models (`NKColor`, RGB TrueColor, 256 colors), bit-packed styles (`NKStyle`), Sixel raster graphics, `AnsiString`, and `AnsiStringBuilder`.                                    |
+| **`NeoKolors.Console`**              | Low-level cross-platform terminal driver (Linux native `poll`/`termios`, Windows API, .NET fallback), structured logging (`NKLogger`), and stack trace formatter (`ExceptionFormatter`).  |
+| **`NeoKolors.Extensions`**           | High-performance utilities: word chopping (`Chop`), plain text length calculation, 2D array grid helpers, diacritic/char helpers, and naming case converters.                             |
+| **`NeoKolors.Settings`**             | Type-safe settings builder and parser engine with nested node trees, argument validation, XML/XSD support, and option merging.                                                            |
+| **`NeoKolors.Tui.Core`**             | Double-buffered character canvas (`NKCharCanvas`), diff-based screen presenter (`NKCharScreen`, `NKInlineScreen`), border/table styles, profiler, and spatial hit-maps (`HitMap`).       |
+| **`NeoKolors.Tui.Elements`**         | Declarative UI component tree: `Flex`, `Grid`, `Table`, `Border`, `Button`, `TextInput`, `SelectionList`, `SelectionGroup`, `Popup`, `List`, `Text`, and mouse/keyboard dispatchers.      |
+| **`NeoKolors.Tui.Widgets`**          | High-level inline CLI widgets (`NKWidgets.StatusAsync`, `ProgressAsync`, `LiveAsync`, `Render`) for standard console streams without an alternate buffer.                                 |
+| **`NeoKolors.Tui.Lifecycle.Core`**   | Foundation lifecycle controller (`ILifecycle`, `LifecycleController`), high-precision frame clock (`FrameClock`), fixed-timestep accumulator, and scene stack (`SceneStack<TContext>`).     |
+| **`NeoKolors.Tui.Lifecycle.Apps`**   | Interactive application host (`AppLifecycleHost`), view presenter (`NKAppView`), focus tracking, and throttled/lazy rendering loop strategies.                                            |
+| **`NeoKolors.Tui.Lifecycle.Inline`** | Inline terminal lifecycle host (`InlineLifecycleHost`, `InlineContext`) for live-updating widgets without full-screen alternate buffers.                                                  |
+| **`NeoKolors.Tui.Lifecycle.Game2D`** | 2D terminal game loop engine (`Game2DLoop`), 2D camera viewport (`Camera2D`), and multi-stage rendering pipeline (`Render2DPipeline`).                                                    |
+| **`NeoKolors.Tui.Lifecycle.Game3D`** | Planned 3D terminal graphics lifecycle and viewport architecture abstractions.                                                                                                            |
+| **`NeoKolors.Tui.Fonts`**            | Terminal typography engine supporting XML V3 definitions, MessagePack binary `.nkf` compilation, Figlet fonts, and dynamic kerning.                                                       |
+| **`NeoKolors.Tui.Fonts.Assets`**     | Pre-compiled built-in font assets (`Bytesized`, `Future`, `Dummy`, and FIGlet `Standard`, `Slant`, `Shadow`, `Block`) embedded as resources.                                              |
+| **`NeoKolors.Tools.NKFont`**         | Global CLI tool (`nkfont`) to inspect, create, edit, compile, install, and preview custom terminal fonts.                                                                                 |
 
 ---
 
 ## Key Features
 
 - **Blazing Fast Output Drivers**:
-    - Native Linux terminal driver using direct POSIX `termios`, `epoll` asynchronous notifications,
+    - Native Linux terminal driver using direct POSIX `termios`, `poll()` asynchronous notifications,
       non-blocking I/O, and SIGWINCH signals.
     - Native Windows Console driver utilizing Win32 console input buffers (`ReadConsoleInputW`) and
       Virtual Terminal sequences.
@@ -118,9 +120,9 @@ using NeoKolors.Console;
 NKConsole.WriteLine("Hello, NeoKolors!", NKColor.FromRgb(0, 220, 180));
 
 var style = new NKStyle(
-    foreground: NKColor.FromRgb(255, 215, 0),
-    background: NKColor.FromRgb(30, 30, 40),
-    styles: TextStyles.Bold | TextStyles.Underline
+    textColor: NKColor.FromRgb(255, 215, 0),
+    backgroundColor: NKColor.FromRgb(30, 30, 40),
+    styles: NKTextStyles.BOLD | NKTextStyles.UNDERLINE
 );
 NKConsole.WriteLine("Important Headline", style);
 
@@ -136,8 +138,8 @@ try {
 
 ### 2. Building an Interactive TUI Application
 
-Here is a minimal interactive dashboard application featuring flexbox layout, state signals, and
-interactive buttons:
+Here is a minimal interactive dashboard application featuring flexbox layout, reactive `Signal<T>`
+state, and interactive buttons:
 
 ```csharp
 using System.Text;
@@ -151,10 +153,11 @@ using NeoKolors.Tui.Lifecycle.Apps;
 Console.OutputEncoding = Encoding.UTF8;
 
 // 1. Reactive state
-var counter = 0;
+var counter = new Signal<int>(0);
 
 // 2. Screen, hit map, and lifecycle host
-var screen = new NKCharScreen(NKConsole.WindowSize);
+var size = NKConsole.WindowSize;
+var screen = new NKCharScreen(size.X > 0 ? size : new Size2D(80, 24));
 var hitMap = new HitMap();
 var mouseDispatcher = new ElementsMouseDispatcher();
 var host = new AppLifecycleHost();
@@ -162,34 +165,30 @@ var loopStrategy = new ThrottledAppLoopStrategy { ActiveFps = 60 };
 
 // 3. UI Builder
 IElement BuildUi() {
-    var flex = new Flex {
-        Direction = FlexDirection.Column,
-        Justify = FlexJustify.Center,
-        Align = FlexAlign.Center,
-        Width = screen.Size.X,
-        Height = screen.Size.Y
-    };
-
-    var btn = new Button {
-        Text = $"  Clicks: {counter} (Click Me)  ",
-        NormalStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(40, 80, 160), TextStyles.Bold),
-        HoverStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(60, 120, 240), TextStyles.Bold)
-    };
-
-    btn.OnClick += () => {
-        counter++;
-        view.RootElement = BuildUi();
-        view.Invalidate();
-        loopStrategy.SignalWakeup();
-    };
+    var btn = Button.FromText(
+        $"  Clicks: {counter.Value} (Click Me)  ",
+        onClick: _ => {
+            counter.Value++;
+            view.RootElement = BuildUi();
+            view.Invalidate();
+            loopStrategy.SignalWakeup();
+        },
+        normalStyle: new NKStyle(NKColor.White, NKColor.FromRgb(40, 80, 160), NKTextStyles.BOLD),
+        hoverStyle: new NKStyle(NKColor.White, NKColor.FromRgb(60, 120, 240), NKTextStyles.BOLD)
+    );
 
     var box = new Border(btn) {
-        Title = " NeoKolors Interactive App ",
+        Padding = new Spacing(Dimension.Chars(1), Dimension.Chars(2)),
         Style = NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180))
     };
 
-    flex.Add(box);
-    return flex;
+    return new Flex(
+        children: new IElement[] { box },
+        direction: FlexDirection.COLUMN,
+        justifyContent: JustifyContent.CENTER,
+        alignItems: FlexAlign.CENTER,
+        sizing: new Sizing(Dimension.Chars(screen.Width), Dimension.Chars(screen.Height))
+    );
 }
 
 // 4. View Presenter
@@ -203,7 +202,7 @@ NKConsole.Mouse += m => {
 };
 
 NKConsole.Key += k => {
-    if (k.Down && (k.Key == KeyCode.ESCAPE || k.Char == 'q'))
+    if (k.Down && (k.Key == KeyCode.ESCAPE || k.Char is 'q' or 'Q'))
         host.RequestClose();
 };
 
@@ -211,12 +210,14 @@ NKConsole.Key += k => {
 try {
     NKConsole.HideCursor();
     NKConsole.EnableAltBuffer();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.ALL;
+    NKConsole.StartInputInterception();
     host.Start();
 
-    while (host.State != LifecycleState.STOPPED) {
-        loopStrategy.Tick(host, view);
-    }
+    loopStrategy.Run(host, view);
 } finally {
+    host.Stop();
+    NKConsole.StopInputInterception();
     NKConsole.DisableAltBuffer();
     NKConsole.ShowCursor();
 }
@@ -230,24 +231,25 @@ NeoKolors includes a high-performance 2D terminal game loop engine featuring fix
 frame clocks, 2D camera coordinate transforms, and modular rendering pipelines:
 
 ```csharp
-using NeoKolors.Common;
+using Metriks;
 using NeoKolors.Tui.Core;
 using NeoKolors.Tui.Lifecycle.Game2D;
 
 var screen = new NKCharScreen(new Size2D(100, 35));
-var camera = new Camera2D(new Rect2D(0, 0, 100, 35));
-var pipeline = new Render2DPipeline();
-
-// Add custom rendering stages (e.g. background, entities, particles, HUD)
-pipeline.AddStage(new MyGameWorldStage());
-
-var gameLoop = new Game2DLoop(screen, camera, pipeline) {
-    TargetFps = 60,
-    FixedTicksPerSecond = 60
+var gameLoop = new Game2DLoop {
+    TargetFps = 60
 };
 
-gameLoop.OnFixedUpdate += dt => {
+gameLoop.Accumulator.TargetStep = TimeSpan.FromSeconds(1.0 / 60.0);
+gameLoop.Camera.ViewportWidth = screen.Width;
+gameLoop.Camera.ViewportHeight = screen.Height;
+
+// Add custom rendering stages (e.g. background, entities, particles, HUD)
+gameLoop.Pipeline.AddStage(new MyGameWorldStage(screen));
+
+gameLoop.FixedUpdating += ctx => {
     // Deterministic physics / entity logic running at 60 Hz
+    _ = ctx.FixedDeltaSecondsF;
 };
 
 gameLoop.Run();
@@ -289,5 +291,5 @@ Full official documentation, guides, and API reference documentation are availab
 
 ## License
 
-NeoKolors is open-source software licensed under the [MIT License](LICENSE).
+NeoKolors is open-source software licensed under the [Mozilla Public License 2.0 (MPL-2.0)](LICENSE).
 Copyright &copy; 2026 KryKom.

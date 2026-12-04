@@ -1,4 +1,11 @@
-# Tutorial: Designing TUIs with XAML
+# Tutorial: Designing TUIs with XAML (Planned Specification)
+
+> [!WARNING]
+> **Planned / Not Yet Implemented:** `XamlSourceGenerator` and the XAML markup types (`Page`,
+`StackPanel`, `TextBlock`, `VisualStateTrigger`) described in this draft are **not** currently
+implemented in `NeoKolors.Tui` or `NeoKolors.Tui.Generators`. To build TUI applications today, use
+the C# `NeoKolors.Tui.Elements` API as shown in
+the [TUI Quick-Start Tutorial](Tutorial-Quickstart.md).
 
 NeoKolors features a desktop-grade, source-generator-backed XAML layout engine. This allows you to
 define your TUI structure and design aesthetics in declarative XML/XAML markup, while keeping user

@@ -89,26 +89,26 @@ public static class DotnetConsoleExtensions {
         /// </summary>
         /// <returns>true if input can be read; otherwise, false.</returns>
         public static bool PeekU() {
-            if (!Stdio.IsInputRedirected) {
+            if (!Stdio.IsInputRedirected)
                 try {
                     return Stdio.KeyAvailable;
                 }
                 catch (InvalidOperationException) {
                     return false;
                 }
-            }
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
                 var handle = WinImports.GetStdIn();
-                if (handle != 0 && handle != -1) {
+
+                if (handle != 0 && handle != -1)
                     if (WinImports.PeekNamedPipe(handle, 0, 0, 0, out var avail, 0))
                         return avail > 0;
-                }
             }
             else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) {
                 unsafe {
                     var pfd = new LinuxImports.PollFd { fd = 0, events = LinuxImports.POLLIN };
                     var res = LinuxImports.poll(&pfd, 1, 0);
+
                     if (res > 0 && (pfd.revents & LinuxImports.POLLIN) != 0)
                         return true;
                 }

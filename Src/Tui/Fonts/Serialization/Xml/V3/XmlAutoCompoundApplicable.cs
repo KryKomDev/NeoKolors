@@ -122,7 +122,7 @@ public class XmlAutoCompoundApplicableGroup : XmlAutoCompoundApplicable {
 
 public class XmlAutoCompoundApplicableChars : XmlAutoCompoundApplicable {
 
-    [XmlIgnore] public override HashSet<char> ApplicableChars => Chars.ToHashSet();
+    [XmlIgnore] public override HashSet<char> ApplicableChars => [.. Chars];
 
     [XmlText] public string Chars { get; set; }
 

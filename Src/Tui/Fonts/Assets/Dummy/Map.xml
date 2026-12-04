@@ -1,4 +1,4 @@
-<FontMap xmlns="https://krykomdev.github.io/NeoKolors/Schemas/Fonts/v3/">
+﻿<FontMap xmlns="https://krykomdev.github.io/NeoKolors/Schemas/Fonts/v3/">
     <Component Symbol="a" File="lowercase/a.nkg"/>
     <Component Symbol="b" File="lowercase/b.nkg"/>
     <Component Symbol="c" File="lowercase/c.nkg"/>
@@ -25,7 +25,6 @@
     <Component Symbol="x" File="lowercase/x.nkg"/>
     <Component Symbol="y" File="lowercase/y.nkg" Baseline="-1"/>
     <Component Symbol="z" File="lowercase/z.nkg"/>
-
     <Component Symbol="A" File="uppercase/A.nkg"/>
     <Component Symbol="B" File="uppercase/B.nkg"/>
     <Component Symbol="C" File="uppercase/C.nkg"/>
@@ -52,37 +51,39 @@
     <Component Symbol="X" File="uppercase/X.nkg"/>
     <Component Symbol="Y" File="uppercase/Y.nkg"/>
     <Component Symbol="Z" File="uppercase/Z.nkg"/>
-
     <Component Symbol="!" File="special/excl.nkg"/>
     <Component Symbol="?" File="special/qm.nkg"/>
     <Component Symbol=";" File="special/semicolon.nkg"/>
     <Component Symbol=":" File="special/colon.nkg"/>
     <Component Symbol="," File="special/comma.nkg"/>
     <Component Symbol="." File="special/dot.nkg"/>
-
     <Component Symbol="ˇ" File="diacritics/grave.nkg" Id="grave"/>
     <Component Symbol="´" File="diacritics/accent.nkg" Id="accent"/>
-    <Component Symbol="'" File="diacritics/apostrophe.nkg" Id="apostrophe" Baseline="2"/>
+    <Component Symbol="&apos;" File="diacritics/apostrophe.nkg" Id="apostrophe" Baseline="2"/>
     <Component Symbol="°" File="diacritics/circle.nkg" Id="circle"/>
     <Component Symbol="¨" File="diacritics/umlaut.nkg" Id="umlaut"/>
-
-    <AutoCompound Symbol="ˇ" Base="grave" Align="top">
+    <AutoCompound Symbol="ˇ" Base="grave" IsBaseMain="false" Align="top">
         <ApplicableChars>CcDdEeLlNnRrSsTtZz</ApplicableChars>
     </AutoCompound>
-
-    <AutoCompound Symbol="´" Base="accent" Align="top">
+    <AutoCompound Symbol="´" Base="accent" IsBaseMain="false" Align="top">
         <ApplicableGroup>basic-vowels</ApplicableGroup>
     </AutoCompound>
-
-    <AutoCompound Symbol="¨" Base="umlaut" Align="top">
+    <AutoCompound Symbol="¨" Base="umlaut" IsBaseMain="false" Align="top">
         <ApplicableGroup>basic-vowels</ApplicableGroup>
     </AutoCompound>
-
     <Compound Symbol="ů" Main="u" Secondary="circle"/>
     <Compound Symbol="Ů" Main="U" Secondary="circle"/>
-
-    <Ligature Symbol="->" File="ligatures/arr-right.nkg"/>
-
+    <Ligature Symbol="-&gt;" File="ligatures/arr-right.nkg"/>
     <Strikethrough File="effects/strikethrough.nkg" Baseline="1" AboveLetters="true"/>
-    <Underline File="effects/underline.nkg" Baseline="-1"/>
-</FontMap> 
+    <Underline File="effects/underline.nkg" Baseline="-1" AboveLetters="false"/>
+    <Component Symbol="1" File="digits/1.nkg"/>
+    <Component Symbol="2" File="digits/2.nkg"/>
+    <Component Symbol="3" File="digits/3.nkg"/>
+    <Component Symbol="4" File="digits/4.nkg"/>
+    <Component Symbol="0" File="digits/0.nkg"/>
+    <Component Symbol="5" File="digits/5.nkg"/>
+    <Component Symbol="6" File="digits/6.nkg"/>
+    <Component Symbol="7" File="digits/7.nkg"/>
+    <Component Symbol="8" File="digits/8.nkg"/>
+    <Component Symbol="9" File="digits/9.nkg"/>
+</FontMap>

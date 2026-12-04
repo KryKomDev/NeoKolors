@@ -37,13 +37,13 @@ public class JitterFont : DefaultFont {
 
     public override void DrawString(AnsiString str, ICharDrawer drawer, Point2D position = default, int z = 0) {
         var text = RandomizeString(str.Plain);
-        str = new AnsiString(text, str.Styles.ToList());
+        str = new AnsiString(text, [.. str.Styles]);
         base.DrawString(str, drawer, position, z);
     }
 
     public override void DrawString(AnsiString str, ICharDrawer drawer, int maxWidth, Point2D position = default, int z = 0) {
         var text = RandomizeString(str.Plain);
-        str = new AnsiString(text, str.Styles.ToList());
+        str = new AnsiString(text, [.. str.Styles]);
         base.DrawString(str, drawer, maxWidth, position, z);
     }
 
@@ -57,7 +57,7 @@ public class JitterFont : DefaultFont {
         int             z               = 0
     ) {
         var text = RandomizeString(str.Plain);
-        str = new AnsiString(text, str.Styles.ToList());
+        str = new AnsiString(text, [.. str.Styles]);
         base.DrawString(str, drawer, bounds, horizontalAlign, verticalAlign, overflow, z);
     }
 
@@ -68,7 +68,7 @@ public class JitterFont : DefaultFont {
 
     public override void DrawString(AnsiString str, ICharDrawer drawer, Rect2D bounds, TextRenderingOptions options, int z = 0) {
         var text = RandomizeString(str.Plain);
-        str = new AnsiString(text, str.Styles.ToList());
+        str = new AnsiString(text, [.. str.Styles]);
         base.DrawString(str, drawer, bounds, options, z);
     }
 

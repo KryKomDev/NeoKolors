@@ -9,7 +9,7 @@ namespace NeoKolors.Console.Tests;
 public class NKLoggerProviderTests {
 
     private class TestLogWriter : ILogWriter {
-        public List<NKLogRecord> Records  { get; } = new();
+        public List<NKLogRecord> Records  { get; } = [];
         public bool              Disposed { get; private set; }
 
         public void Write(NKLogRecord record) {

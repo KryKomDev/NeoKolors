@@ -24,12 +24,12 @@ namespace NeoKolors.Console;
 public sealed class LinuxInputDriver : IInputDriver<LinuxInputDriverConfig> {
     private static readonly NKLogger LOGGER = NKDebug.GetLogger<LinuxInputDriver>();
 
-    public event MouseEventHandler?      Mouse    = delegate { };
-    public event KeyEventHandler?        Key      = delegate { };
-    public event FocusInEventHandler?    FocusIn  = delegate { };
-    public event FocusOutEventHandler?   FocusOut = delegate { };
-    public event ResizeEventHandler?     Resize   = delegate { };
-    public event PasteEventHandler?      Paste    = delegate { };
+    public event MouseEventHandler?      Mouse          = delegate { };
+    public event KeyEventHandler?        Key            = delegate { };
+    public event FocusInEventHandler?    FocusIn        = delegate { };
+    public event FocusOutEventHandler?   FocusOut       = delegate { };
+    public event ResizeEventHandler?     Resize         = delegate { };
+    public event PasteEventHandler?      Paste          = delegate { };
     public event VTQueryResponseHandler? VTQuery        = delegate { };
     public event VTQueryTimeoutHandler?  VTQueryTimeout = delegate { };
 
@@ -105,14 +105,14 @@ public sealed class LinuxInputDriver : IInputDriver<LinuxInputDriverConfig> {
     public LinuxInputDriver(DotnetInputDriverConfig? config) : this(
         config != null
             ? new LinuxInputDriverConfig {
-                ReportFocus = config.ReportFocus,
-                ReportResize = config.ReportResize,
-                BracketedPaste = config.BracketedPaste,
-                MouseReportLevel = config.MouseReportLevel,
+                ReportFocus         = config.ReportFocus,
+                ReportResize        = config.ReportResize,
+                BracketedPaste      = config.BracketedPaste,
+                MouseReportLevel    = config.MouseReportLevel,
                 MouseReportProtocol = config.MouseReportProtocol,
-                CtrlCForceQuits = config.CtrlCForceQuits,
-                RefreshInterval = config.RefreshInterval,
-                VTRequestTimeout = config.VTRequestTimeout,
+                CtrlCForceQuits     = config.CtrlCForceQuits,
+                RefreshInterval     = config.RefreshInterval,
+                VTRequestTimeout    = config.VTRequestTimeout,
                 VTRequestMaxRetries = config.VTRequestMaxRetries
             }
             : null
@@ -237,10 +237,12 @@ public sealed class LinuxInputDriver : IInputDriver<LinuxInputDriverConfig> {
 
     public bool CancelVTQuery(VTQuery request) {
         lock (_queueLock) {
-            var list = _requestQueue.ToList();
+            var list    = _requestQueue.ToList();
             var removed = list.RemoveAll(q => q.Query.Equals(request)) > 0;
+
             if (removed) {
                 _requestQueue.Clear();
+
                 foreach (var item in list)
                     _requestQueue.Enqueue(item);
             }
@@ -390,7 +392,7 @@ public sealed class LinuxInputDriver : IInputDriver<LinuxInputDriverConfig> {
 
         foreach (var item in currentRequests) {
             NKConsole.Write(item.Query.GetEscSeq());
-            var query = item.Query;
+            var query        = item.Query;
             var parserResult = _parser.Parse(in query, out var response);
 
             LOGGER.Debug(parserResult);

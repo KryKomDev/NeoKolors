@@ -196,9 +196,9 @@ public readonly struct XmlGlyphAlignPointReplace {
 
         output = new XmlGlyphAlignPointReplace(
             defaultType,
-            customNone.ToHashSet(),
-            customForg.ToHashSet(),
-            customBckg.ToHashSet(),
+            [.. customNone],
+            [.. customForg],
+            [.. customBckg],
             customPairs.ToDictionary(tuple => tuple.Item1, tuple => tuple.Item2),
             singleReplacement
         );

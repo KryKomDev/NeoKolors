@@ -12,7 +12,7 @@ configurations.
 `NKLogger` exposes methods corresponding to different diagnostic priority levels:
 
 ```csharp
-public void Fatal(string message); // Critical system failure
+public void Crit(string message);  // Critical system failure
 public void Error(string message); // Operational errors
 public void Warn(string message);  // Warning conditions
 public void Info(string message);  // Informational notifications
@@ -23,7 +23,8 @@ public void Trace(string message); // Low-level detailed tracing
 ### Overloads
 
 - **Object inputs**: Logs the `ToString()` value of any object. E.g., `logger.Debug(myObject);`
-- **Composite Formatting**: E.g., `logger.Info("Initial startup complete in {0}ms", elapsedMs);`
+- **Structured / Composite Formatting**: E.g.,
+  `logger.Info("Initial startup complete in {Elapsed}ms", elapsedMs);`
 
 ---
 
@@ -47,17 +48,23 @@ NKDebug.EnableExceptionInterruption();
 
 ---
 
-## 3. Logger Configurations
+## 3. Logger Configurations & Writers
 
-Each logger instance is configured via its **`Config`** property.
+Each logger instance routes messages through its `Writer` (`ILogWriter`: `AnsiLogWriter`,
+`TextLogWriter`, `BinaryLogWriter`, or `CompositeLogWriter`) and filters by `NKLogLevel`:
 
 ```csharp
 // Configure logger level filters
-NKDebug.Logger.Level = LoggerLevel.ERROR | LoggerLevel.WARNING | LoggerLevel.INFORMATION;
+NKDebug.Logger.Level = NKLogLevel.CRITICAL | NKLogLevel.ERROR | NKLogLevel.WARNING | NKLogLevel.INFORMATION;
 
-// Disable ANSI coloring outputs (prints plain text logs)
-NKDebug.Logger.SimpleMessages = true;
+// Or use helper switches
+NKDebug.SetLogErrors();
+NKDebug.SetFileLogging(LogFileConfig.Replace("./app.log"));
+
+// Switch to plain uncolored text output
+NKDebug.UseSimpleMessages();
 ```
 
-For more on formatting output targets and log rolling, see **[LoggerConfig](LoggerConfig.md)** and
+For more on writer configurations, log rotation, and DI integration, see
+**[Logging & Diagnostics](Logging.md)**, **[LoggerConfig](LoggerConfig.md)**, and
 **[LogFileConfig](LogFileConfig.md)**.

@@ -181,7 +181,17 @@ public record NKBorderStyle : IBorderStyle {
             ? size
             : new Size2D(size.X + 2, size.Y + 2);
 
-    public NKBorderStyle() : this('|', '-', '+', '+', '+', '+', default) { }
+    private static NKStyle ResolveBorderStyle(NKStyle style) {
+        if (style == default || style.Equals(default))
+            return NKStyle.Inherit;
+
+        if (style.BColor.IsDefault)
+            return style with { BColor = NKColor.Inherit };
+
+        return style;
+    }
+
+    public NKBorderStyle() : this('|', '-', '+', '+', '+', '+', NKStyle.Inherit) { }
 
     /// <summary>
     ///     Creates a NKBorderStyle object with ASCII-style borders.
@@ -190,7 +200,7 @@ public record NKBorderStyle : IBorderStyle {
     /// <see cref="NKColor.Inherit" />
     /// .
     /// <returns>A NKBorderStyle instance with ASCII characters.</returns>
-    public static NKBorderStyle GetAscii(NKStyle style = default) => new('|', '-', '+', '+', '+', '+', style);
+    public static NKBorderStyle GetAscii(NKStyle style = default) => new('|', '-', '+', '+', '+', '+', ResolveBorderStyle(style));
 
     /// <summary>
     ///     Creates a NKBorderStyle object with thin line borders.
@@ -199,7 +209,7 @@ public record NKBorderStyle : IBorderStyle {
     /// <see cref="NKColor.Inherit" />
     /// .
     /// <returns>A NKBorderStyle instance with normal characters.</returns>
-    public static NKBorderStyle GetNormal(NKStyle style = default) => new('│', '─', '┌', '┐', '└', '┘', style);
+    public static NKBorderStyle GetNormal(NKStyle style = default) => new('│', '─', '┌', '┐', '└', '┘', ResolveBorderStyle(style));
 
     /// <summary>
     ///     Creates a NKBorderStyle object with thin line rounded borders.
@@ -208,19 +218,19 @@ public record NKBorderStyle : IBorderStyle {
     /// <see cref="NKColor.Inherit" />
     /// .
     /// <returns>A NKBorderStyle instance with rounded characters.</returns>
-    public static NKBorderStyle GetRounded(NKStyle style = default) => new('│', '─', '╭', '╮', '╰', '╯', style);
+    public static NKBorderStyle GetRounded(NKStyle style = default) => new('│', '─', '╭', '╮', '╰', '╯', ResolveBorderStyle(style));
 
     /// <summary>
     ///     Creates a NKBorderStyle object with thick line borders.
     /// </summary>
     /// <returns>A NKBorderStyle instance with thick characters.</returns>
-    public static NKBorderStyle GetThick(NKStyle style = default) => new('┃', '━', '┏', '┓', '┗', '┛', style);
+    public static NKBorderStyle GetThick(NKStyle style = default) => new('┃', '━', '┏', '┓', '┗', '┛', ResolveBorderStyle(style));
 
     /// <summary>
     ///     Creates a NKBorderStyle object with double line borders.
     /// </summary>
     /// <returns>A NKBorderStyle instance with double-line characters.</returns>
-    public static NKBorderStyle GetDouble(NKStyle style = default) => new('║', '═', '╔', '╗', '╚', '╝', style);
+    public static NKBorderStyle GetDouble(NKStyle style = default) => new('║', '═', '╔', '╗', '╚', '╝', ResolveBorderStyle(style));
 
     /// <summary>
     ///     Creates a NKBorderStyle object with a solid "borderless" style, where all border

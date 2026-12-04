@@ -12,7 +12,6 @@ using NeoKolors.Tui.Fonts.Xml;
 using NeoKolors.Tui.Fonts.Xml.V3;
 using OneOf;
 using OneOf.Types;
-using XmlDefTuple = (NeoKolors.Tui.Fonts.Xml.V3.XmlGlyphDef Def, string[]? Lines);
 
 namespace NeoKolors.Tui.Fonts;
 
@@ -137,20 +136,34 @@ public static partial class NKFontSerializer {
             }
 
             if (File.Exists(localPath)) {
+                var ext = Path.GetExtension(localPath);
+
+                if (ext.Equals(".xml",    StringComparison.OrdinalIgnoreCase) ||
+                    ext.Equals(".nkfont", StringComparison.OrdinalIgnoreCase)) {
+                    var parentDir = Path.GetDirectoryName(localPath);
+
+                    LOGGER.Error(
+                        $"Cannot compile '{localPath}': expected a font directory or '.zip' archive. " +
+                        $"Pass the font directory '{parentDir}' instead of '{Path.GetFileName(localPath)}'."
+                    );
+
+                    return null;
+                }
+
                 LOGGER.Info($"Deserializing archived XML-based font from '{localPath}'.");
                 await using Stream fileStream = File.OpenRead(localPath);
 
-                return await DeserializeXmlArchiveAsync(fileStream);
+                return await DeserializeXmlArchiveAsync(fileStream, Path.GetFileName(localPath));
             }
         }
         else if (isWeb) {
             LOGGER.Info($"Deserializing packaged XML-based font from web URI '{uri}'.");
-            var webStream = await HTTP.GetStreamAsync(uri);
+            await using var webStream = await HTTP.GetStreamAsync(uri);
 
-            return await DeserializeXmlArchiveAsync(webStream);
+            return await DeserializeXmlArchiveAsync(webStream, uri.ToString());
         }
 
-        LOGGER.Error($"Cannot resolve path '{path}'.");
+        LOGGER.Error($"Cannot resolve path '{path}': target directory or archive does not exist.");
 
         return null;
     }
@@ -183,39 +196,72 @@ public static partial class NKFontSerializer {
     ///     archive are missing or an
     ///     error occurs.
     /// </returns>
-    public static async Task<NKFont?> DeserializeXmlArchiveAsync(Stream archive) {
+    public static Task<NKFont?> DeserializeXmlArchiveAsync(Stream archive) => DeserializeXmlArchiveAsync(archive, "archive.zip");
+
+    private static async Task<NKFont?> DeserializeXmlArchiveAsync(Stream archive, string archiveName) {
+        ZipArchive zip;
+
+        try {
+            zip = new ZipArchive(archive);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException) {
+            LOGGER.Error($"Cannot read font archive '{archiveName}': {ex.Message}");
+
+            return null;
+        }
+
+        using var disposeZip = zip;
+
         ZipArchiveEntry? configEntry;
         ZipArchiveEntry? mapEntry;
-
-        using var zip = new ZipArchive(archive);
+        string           configName;
+        string           mapName;
 
         var manifestEntry = zip.GetEntry(MANIFEST_FILE_NAME);
 
         if (manifestEntry != null) {
             await using var manifestStream = manifestEntry.Open();
-            var             manifest       = await DeserializeManifestAsync(manifestStream);
+            var             manifest       = await DeserializeManifestAsync(manifestStream, $"{archiveName}/{MANIFEST_FILE_NAME}");
 
-            configEntry = zip.GetEntry(manifest.Config);
-            mapEntry    = zip.GetEntry(manifest.Map);
+            configName  = manifest.Config;
+            mapName     = manifest.Map;
+            configEntry = zip.GetEntry(configName);
+            mapEntry    = zip.GetEntry(mapName);
         }
         else {
-            configEntry = zip.GetEntry(CONFIG_FILE_NAME);
-            mapEntry    = zip.GetEntry(MAP_FILE_NAME);
+            configName  = CONFIG_FILE_NAME;
+            mapName     = MAP_FILE_NAME;
+            configEntry = zip.GetEntry(configName);
+            mapEntry    = zip.GetEntry(mapName);
         }
 
         if (configEntry == null) {
-            LOGGER.Error("A font config entry does not exist.");
+            LOGGER.Error($"{archiveName}: Font config entry '{configName}' does not exist in archive.");
 
             return null;
         }
 
         if (mapEntry == null) {
-            LOGGER.Error("A font map entry does not exist.");
+            LOGGER.Error($"{archiveName}: Font map entry '{mapName}' does not exist in archive.");
 
             return null;
         }
 
-        var config = await DeserializeConfigAsync(configEntry.Open());
+        var errorsBefore = DeserializationContext.Current?.Errors.Count ?? 0;
+
+        XmlFontConfig config;
+
+        await using (var configStream = configEntry.Open()) {
+            config = await DeserializeConfigAsync(configStream, configEntry.FullName);
+        }
+
+        if (config.FontSpacing is null) {
+            LOGGER.Error($"{configEntry.FullName}: Missing required spacing configuration (<Monospace> or <Variable>).");
+
+            return null;
+        }
+
+        config.Defaults ??= new XmlDefaultFontConfig();
 
         if (!string.IsNullOrEmpty(config.LicenseFile)) {
             var licenseEntry = zip.GetEntry(config.LicenseFile.Replace('\\', '/'));
@@ -236,41 +282,57 @@ public static partial class NKFontSerializer {
                 config.LicenseContent = await reader.ReadToEndAsync();
             }
             else {
-                LOGGER.Error($"License file '{config.LicenseFile}' not found in archive.");
+                LOGGER.Error($"{configEntry.FullName}: License file '{config.LicenseFile}' not found in archive '{archiveName}'.");
             }
         }
 
-        var map = await DeserializeMapAsync(mapEntry.Open());
+        XmlFontMap map;
 
-        var glyphs = new (XmlGlyphDef Def, string[]? Lines)[map.Glyphs.Length];
+        await using (var mapStream = mapEntry.Open()) {
+            map = await DeserializeMapAsync(mapStream, mapEntry.FullName);
+        }
+
+        var glyphs     = new LoadedGlyphDef[map.Glyphs.Length];
+        var loadFailed = false;
 
         for (var i = 0; i < map.Glyphs.Length; i++) {
-            var glyph = map.Glyphs[i];
+            var glyph     = map.Glyphs[i];
+            var mapIndex  = i + 1;
+            var glyphDesc = DescribeGlyph(glyph, mapIndex, mapEntry.FullName);
+
+            var (hasFileAttr, filePath) = GetGlyphFilePath(glyph);
+
+            if (!hasFileAttr) {
+                glyphs[i] = new LoadedGlyphDef(glyph, null, mapIndex, mapEntry.FullName);
+
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(filePath)) {
+                LOGGER.Error($"{glyphDesc}: Missing or empty 'File' attribute.");
+                loadFailed = true;
+
+                continue;
+            }
 
             try {
-                glyphs[i] = await LoadGlyph(zip, glyph);
+                glyphs[i] = new LoadedGlyphDef(glyph, await LoadGlyphLines(zip, filePath, glyphDesc), mapIndex, mapEntry.FullName);
             }
-            catch (Exception) {
-                LOGGER.Error("One or more glyphs could not be loaded.");
-
-                return null;
+            catch (FileNotFoundException) {
+                loadFailed = true;
+            }
+            catch (Exception ex) {
+                LOGGER.Error($"{glyphDesc}: Failed to read glyph entry '{filePath}': {ex.Message}");
+                loadFailed = true;
             }
         }
 
-        return AssembleFont(config, glyphs);
+        if (loadFailed || (DeserializationContext.Current?.Errors.Count ?? 0) > errorsBefore)
+            return null;
 
-        async Task<(XmlGlyphDef, string[]?)> LoadGlyph(ZipArchive zipArchive, XmlGlyphDef glyph) {
-            var filePath = glyph switch {
-                XmlComponentGlyphDef c     => c.File,
-                XmlLigatureGlyphDef l      => l.File,
-                XmlUnderlineGlyphDef u     => u.File,
-                XmlStrikethroughGlyphDef s => s.File,
-                _                          => null
-            };
+        return AssembleFont(config, glyphs, configEntry.FullName);
 
-            if (filePath == null)
-                return (glyph, null);
-
+        async Task<string[]> LoadGlyphLines(ZipArchive zipArchive, string filePath, string glyphDesc) {
             var normalizedPath = filePath.Replace('\\', '/');
             var entry          = zipArchive.GetEntry(normalizedPath) ?? zipArchive.GetEntry(filePath);
 
@@ -286,12 +348,11 @@ public static partial class NKFontSerializer {
                 await using var stream = entry.Open();
                 using var       reader = new StreamReader(stream, Encoding.UTF8);
                 var             text   = await reader.ReadToEndAsync();
-                var             lines  = text.Split(["\r\n", "\r", "\n"], StringSplitOptions.None);
 
-                return (glyph, lines);
+                return text.Split(["\r\n", "\r", "\n"], StringSplitOptions.None);
             }
 
-            LOGGER.Error($"The glyph file entry path '{filePath}' cannot be resolved inside the archive.");
+            LOGGER.Error($"{glyphDesc}: Glyph file '{filePath}' was not found inside archive '{archiveName}'.");
 
             throw new FileNotFoundException(filePath);
         }
@@ -313,9 +374,9 @@ public static partial class NKFontSerializer {
         string mapPath;
 
         if (File.Exists(manifestPath)) {
-            await using var manifestStream = File.Open(manifestPath, FileMode.Open);
+            await using var manifestStream = File.OpenRead(manifestPath);
 
-            var manifest = await DeserializeManifestAsync(manifestStream);
+            var manifest = await DeserializeManifestAsync(manifestStream, MANIFEST_FILE_NAME);
 
             configPath = Path.IsPathRooted(manifest.Config) ? manifest.Config : Path.Combine(path, manifest.Config);
             mapPath    = Path.IsPathRooted(manifest.Map) ? manifest.Map : Path.Combine(path,       manifest.Map);
@@ -326,18 +387,34 @@ public static partial class NKFontSerializer {
         }
 
         if (!File.Exists(configPath)) {
-            LOGGER.Error($"The font config file path '{configPath}' does not exist.");
+            LOGGER.Error($"The font config file '{configPath}' does not exist.");
 
             return null;
         }
 
         if (!File.Exists(mapPath)) {
-            LOGGER.Error($"The font map file path '{mapPath}' does not exist.");
+            LOGGER.Error($"The font map file '{mapPath}' does not exist.");
 
             return null;
         }
 
-        var config = await DeserializeConfigAsync(File.Open(configPath, FileMode.Open));
+        var configDisplay = Path.GetRelativePath(path, configPath);
+        var mapDisplay    = Path.GetRelativePath(path, mapPath);
+        var errorsBefore  = DeserializationContext.Current?.Errors.Count ?? 0;
+
+        XmlFontConfig config;
+
+        await using (var configStream = File.OpenRead(configPath)) {
+            config = await DeserializeConfigAsync(configStream, configDisplay);
+        }
+
+        if (config.FontSpacing is null) {
+            LOGGER.Error($"{configDisplay}: Missing required spacing configuration (<Monospace> or <Variable>).");
+
+            return null;
+        }
+
+        config.Defaults ??= new XmlDefaultFontConfig();
 
         if (!string.IsNullOrEmpty(config.LicenseFile)) {
             var licensePath = Path.IsPathRooted(config.LicenseFile) ? config.LicenseFile : Path.Combine(path, config.LicenseFile);
@@ -345,49 +422,168 @@ public static partial class NKFontSerializer {
             if (File.Exists(licensePath))
                 config.LicenseContent = await File.ReadAllTextAsync(licensePath);
             else
-                LOGGER.Error($"License file '{config.LicenseFile}' not found.");
+                LOGGER.Error($"{configDisplay}: License file '{config.LicenseFile}' not found (resolved path: '{licensePath}').");
         }
 
-        var map = await DeserializeMapAsync(File.Open(mapPath, FileMode.Open));
+        XmlFontMap map;
 
-        var glyphs = new (XmlGlyphDef Def, string[]? Lines)[map.Glyphs.Length];
+        await using (var mapStream = File.OpenRead(mapPath)) {
+            map = await DeserializeMapAsync(mapStream, mapDisplay);
+        }
+
+        var glyphs     = new LoadedGlyphDef[map.Glyphs.Length];
+        var loadFailed = false;
 
         for (var i = 0; i < map.Glyphs.Length; i++) {
-            var glyph = map.Glyphs[i];
+            var glyph     = map.Glyphs[i];
+            var mapIndex  = i + 1;
+            var glyphDesc = DescribeGlyph(glyph, mapIndex, mapDisplay);
 
-            try {
-                glyphs[i] = await LoadGlyph(glyph);
+            var (hasFileAttr, filePath) = GetGlyphFilePath(glyph);
+
+            if (!hasFileAttr) {
+                glyphs[i] = new LoadedGlyphDef(glyph, null, mapIndex, mapDisplay);
+
+                continue;
             }
-            catch (Exception) {
-                LOGGER.Error("One or more glyphs could not be loaded.");
 
-                return null;
+            if (string.IsNullOrWhiteSpace(filePath)) {
+                LOGGER.Error($"{glyphDesc}: Missing or empty 'File' attribute.");
+                loadFailed = true;
+
+                continue;
             }
-        }
-
-        return AssembleFont(config, glyphs);
-
-        async Task<(XmlGlyphDef, string[]?)> LoadGlyph(XmlGlyphDef glyph) {
-            var filePath = glyph switch {
-                XmlComponentGlyphDef c     => c.File,
-                XmlLigatureGlyphDef l      => l.File,
-                XmlUnderlineGlyphDef u     => u.File,
-                XmlStrikethroughGlyphDef s => s.File,
-                _                          => null
-            };
-
-            if (filePath == null)
-                return (glyph, null);
 
             var glyphPath = Path.IsPathRooted(filePath) ? filePath : Path.Combine(path, filePath);
 
-            if (File.Exists(glyphPath))
-                return (glyph, await File.ReadAllLinesAsync(glyphPath));
+            if (!File.Exists(glyphPath)) {
+                LOGGER.Error($"{glyphDesc}: Glyph file '{filePath}' not found (resolved path: '{glyphPath}').");
+                loadFailed = true;
 
-            LOGGER.Error($"The glyph file path '{filePath}' cannot be resolved.");
+                continue;
+            }
 
-            throw new FileNotFoundException(filePath);
+            try {
+                glyphs[i] = new LoadedGlyphDef(glyph, await File.ReadAllLinesAsync(glyphPath), mapIndex, mapDisplay);
+            }
+            catch (Exception ex) {
+                LOGGER.Error($"{glyphDesc}: Failed to read glyph file '{filePath}': {ex.Message}");
+                loadFailed = true;
+            }
         }
+
+        if (loadFailed || (DeserializationContext.Current?.Errors.Count ?? 0) > errorsBefore)
+            return null;
+
+        return AssembleFont(config, glyphs, configDisplay);
+    }
+
+    private static (bool HasFileAttr, string? FilePath) GetGlyphFilePath(XmlGlyphDef glyph) {
+        return glyph switch {
+            XmlComponentGlyphDef c     => (true, c.File),
+            XmlLigatureGlyphDef l      => (true, l.File),
+            XmlUnderlineGlyphDef u     => (true, u.File),
+            XmlStrikethroughGlyphDef s => (true, s.File),
+            _                          => (false, null)
+        };
+    }
+
+    private static string FormatSymbol(NKGlyphSymbol symbol) => symbol.IsSimple ? FormatChar(symbol.SimpleSymbol) : symbol.LigatureSymbol;
+
+    private static string FormatChar(char c) {
+        if (c == ' ')
+            return "<space>";
+
+        if (char.IsControl(c))
+            return $"\\u{(int)c:X4}";
+
+        return c.ToString();
+    }
+
+    private static string DescribeGlyph(XmlGlyphDef def, int mapIndex, string? mapFile = null) {
+        var entryTag = string.IsNullOrEmpty(mapFile) ? $"entry #{mapIndex}" : $"{mapFile} entry #{mapIndex}";
+
+        return def switch {
+            XmlComponentGlyphDef c => BuildGlyphDescription(
+                "Component",
+                FormatChar(c.Symbol),
+                c.IsIdDefined && c.Id != c.Symbol.ToString() ? c.Id : null,
+                c.File,
+                entryTag
+            ),
+            XmlLigatureGlyphDef l => BuildGlyphDescription(
+                "Ligature",
+                l.Symbol,
+                l.IsIdDefined && l.Id != l.Symbol ? l.Id : null,
+                l.File,
+                entryTag
+            ),
+            XmlCompoundGlyphDef cpd    => BuildCompoundDescription(cpd, entryTag),
+            XmlAutoCompoundGlyphDef ac => $"AutoCompound symbol='{FormatChar(ac.Symbol)}' base='{ac.Base}' [{entryTag}]",
+            XmlUnderlineGlyphDef u     => $"Underline file='{u.File     ?? "<missing>"}' [{entryTag}]",
+            XmlStrikethroughGlyphDef s => $"Strikethrough file='{s.File ?? "<missing>"}' [{entryTag}]",
+            _                          => $"{def.GetType().Name} [{entryTag}]"
+        };
+
+        static string BuildGlyphDescription(string kind, string? symbol, string? id, string? file, string entryTag) {
+            var parts = new List<string>(3) { $"symbol='{(string.IsNullOrEmpty(symbol) ? "<empty>" : symbol)}'" };
+
+            if (!string.IsNullOrEmpty(id))
+                parts.Add($"id='{id}'");
+
+            if (!string.IsNullOrEmpty(file))
+                parts.Add($"file='{file}'");
+
+            return $"{kind} ({string.Join(", ", parts)}) [{entryTag}]";
+        }
+
+        static string BuildCompoundDescription(XmlCompoundGlyphDef cpd, string entryTag) {
+            var parts = new List<string>(4) { $"symbol='{FormatChar(cpd.Symbol)}'" };
+
+            if (cpd.IsIdDefined && cpd.Id != cpd.Symbol.ToString())
+                parts.Add($"id='{cpd.Id}'");
+
+            parts.Add($"main='{(string.IsNullOrEmpty(cpd.Main) ? "<missing>" : cpd.Main)}'");
+            parts.Add($"secondary='{(string.IsNullOrEmpty(cpd.Secondary) ? "<missing>" : cpd.Secondary)}'");
+
+            return $"Compound ({string.Join(", ", parts)}) [{entryTag}]";
+        }
+    }
+
+    private static string DescribeNode(GlyphDefNode node) => DescribeGlyph(node.Def, node.MapIndex, node.MapFile);
+
+    private static bool TryRegisterGlyphNode(
+        GlyphDefNode                            node,
+        string?                                 id,
+        bool                                    isIdDefined,
+        NKGlyphSymbol                           symbol,
+        Dictionary<NKGlyphSymbol, GlyphDefNode> symbolTable,
+        Dictionary<string, GlyphDefNode>        idTable
+    ) {
+        if (isIdDefined && !string.IsNullOrEmpty(id))
+            if (!idTable.TryAdd(id, node)) {
+                var existing = idTable[id];
+
+                LOGGER.Error(
+                    $"{DescribeNode(node)}: Duplicate glyph ID '{id}'; " +
+                    $"already defined by {DescribeNode(existing)}."
+                );
+
+                return false;
+            }
+
+        if (!symbolTable.TryAdd(symbol, node)) {
+            var existing = symbolTable[symbol];
+
+            LOGGER.Error(
+                $"{DescribeNode(node)}: Duplicate glyph symbol '{FormatSymbol(symbol)}' (styles: {symbol.Styles.Styles}); " +
+                $"already defined by {DescribeNode(existing)}."
+            );
+
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -396,15 +592,42 @@ public static partial class NKFontSerializer {
     /// </summary>
     /// <param name="config">The configuration for the font, specifying metadata and settings.</param>
     /// <param name="glyphDefs">
-    ///     An array of tuples containing glyph definitions and their
-    ///     corresponding line data.
+    ///     An array of loaded glyph definitions with their corresponding line data and source
+    ///     location.
     /// </param>
+    /// <param name="ignoreErrors">Compiles the font even if errors are encountered.</param>
     /// <returns>
     ///     An <see cref="NKFont" /> object constructed from the provided configuration and glyphs,
     ///     or null if the
     ///     assembly fails.
     /// </returns>
-    private static NKFont? AssembleFont(XmlFontConfig config, XmlDefTuple[] glyphDefs) {
+    /// <summary>
+    ///     Compiles an in-memory XML font configuration and glyph definitions into an
+    ///     <see cref="NKFont" />.
+    /// </summary>
+    public static NKFont? DeserializeXml(
+        XmlFontConfig                                            config,
+        IReadOnlyList<(XmlGlyphDef Definition, string[]? Lines)> glyphDefs,
+        bool                                                     ignoreErrors = false
+    ) {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(glyphDefs);
+
+        config.Defaults ??= new XmlDefaultFontConfig();
+        var loaded = new LoadedGlyphDef[glyphDefs.Count];
+
+        for (var i = 0; i < glyphDefs.Count; i++)
+            loaded[i] = new LoadedGlyphDef(glyphDefs[i].Definition, glyphDefs[i].Lines, i + 1, "memory");
+
+        return AssembleFont(config, loaded, config.Name, ignoreErrors);
+    }
+
+    private static NKFont? AssembleFont(
+        XmlFontConfig    config,
+        LoadedGlyphDef[] glyphDefs,
+        string           configDisplay,
+        bool             ignoreErrors = false
+    ) {
         // see Docs/Eng/Fonts/Xml/Xml-Font-Compilation.md
         // here starts stage 2
 
@@ -423,67 +646,35 @@ public static partial class NKFontSerializer {
 
             switch (g.Def) {
                 case XmlComponentGlyphDef component: {
-                    var node = new GlyphDefNode(component, g.Lines);
-
-                    if (component.IsIdDefined)
-                        if (!idTable.TryAdd(component.Id, node)) {
-                            LOGGER.Error($"A glyph with the same id ('{component.Id}') already exists.");
-
-                            return null;
-                        }
-
+                    var node   = new GlyphDefNode(component, g.Lines, g.MapIndex, g.MapFile);
                     var symbol = NKGlyphSymbol.Simple(component.Symbol, (NKStyle)component.Styles);
 
-                    if (!symbolTable.TryAdd(symbol, node)) {
-                        LOGGER.Error($"A glyph with the same symbol ('{symbol.ToString()}') already exists.");
-
+                    if (!TryRegisterGlyphNode(node, component.Id, component.IsIdDefined, symbol, symbolTable, idTable) && !ignoreErrors)
                         return null;
-                    }
 
                     break;
                 }
                 case XmlCompoundGlyphDef compound: {
-                    var node = new GlyphDefNode(compound, g.Lines);
-
-                    if (compound.IsIdDefined)
-                        if (!idTable.TryAdd(compound.Id, node)) {
-                            LOGGER.Error($"A glyph with the same id ('{compound.Id}') already exists.");
-
-                            return null;
-                        }
-
+                    var node   = new GlyphDefNode(compound, g.Lines, g.MapIndex, g.MapFile);
                     var symbol = NKGlyphSymbol.Simple(compound.Symbol, (NKStyle)compound.Styles);
 
-                    if (!symbolTable.TryAdd(symbol, node)) {
-                        LOGGER.Error($"A glyph with the same symbol ('{symbol.ToString()}') already exists.");
-
+                    if (!TryRegisterGlyphNode(node, compound.Id, compound.IsIdDefined, symbol, symbolTable, idTable) && !ignoreErrors)
                         return null;
-                    }
 
                     break;
                 }
                 case XmlLigatureGlyphDef ligature: {
-                    var node = new GlyphDefNode(ligature, g.Lines);
-
-                    if (ligature.IsIdDefined)
-                        if (!idTable.TryAdd(ligature.Id, node)) {
-                            LOGGER.Error($"A glyph with the same id ('{ligature.Id}') already exists.");
-
-                            return null;
-                        }
-
+                    var node   = new GlyphDefNode(ligature, g.Lines, g.MapIndex, g.MapFile);
                     var symbol = NKGlyphSymbol.Ligature(ligature.Symbol, (NKStyle)ligature.Styles);
 
-                    if (!symbolTable.TryAdd(symbol, node)) {
-                        LOGGER.Error($"A glyph with the same symbol ('{symbol.ToString()}') already exists.");
-
+                    if (!TryRegisterGlyphNode(node, ligature.Id, ligature.IsIdDefined, symbol, symbolTable, idTable) && !ignoreErrors)
                         return null;
-                    }
 
                     break;
                 }
                 case XmlAutoCompoundGlyphDef autoCompound: {
                     var baseSymbol = autoCompound.Symbol;
+                    var defDesc    = DescribeGlyph(autoCompound, g.MapIndex, g.MapFile);
 
                     foreach (var applicable in autoCompound.Applicable)
                     foreach (var c in applicable.ApplicableChars) {
@@ -493,7 +684,13 @@ public static partial class NKFontSerializer {
                             .Normalize(NormalizationForm.FormC);
 
                         if (symbolString.Length != 1) {
-                            LOGGER.Error($"The composed symbol '{symbolString}' is not valid for auto-compounds.");
+                            if (ignoreErrors)
+                                continue;
+
+                            LOGGER.Error(
+                                $"{defDesc}: Composed symbol '{symbolString}' (combining '{FormatChar(baseSymbol)}' with '{FormatChar(c)}') " +
+                                $"does not normalize to a single character."
+                            );
 
                             return null;
                         }
@@ -511,12 +708,19 @@ public static partial class NKFontSerializer {
                             addedGlyph
                         );
 
-                        var symbol = NKGlyphSymbol.Simple(symbolChar);
-
-                        var node = new GlyphDefNode(compound, g.Lines);
+                        var symbol = NKGlyphSymbol.Simple(symbolChar, (NKStyle)autoCompound.Styles);
+                        var node   = new GlyphDefNode(compound, g.Lines, g.MapIndex, g.MapFile);
 
                         if (!symbolTable.TryAdd(symbol, node)) {
-                            LOGGER.Error($"A glyph with the same symbol ('{symbol.ToString()}') already exists.");
+                            if (ignoreErrors)
+                                continue;
+
+                            var existing = symbolTable[symbol];
+
+                            LOGGER.Error(
+                                $"{defDesc}: Generated duplicate glyph symbol '{FormatSymbol(symbol)}'; " +
+                                $"already defined by {DescribeNode(existing)}."
+                            );
 
                             return null;
                         }
@@ -528,11 +732,14 @@ public static partial class NKFontSerializer {
                     var r = CompileEffectGlyph(
                         g.Lines,
                         underline.Baseline,
-                        underline.Mask ?? config.Defaults.Mask ?? new XmlGlyphMask()
+                        underline.Mask ?? config.Defaults?.Mask ?? new XmlGlyphMask()
                     );
 
                     if (r.IsT1) {
-                        LOGGER.Error($"When compiling the underline glyph the following occured: {r.AsT1.Value}");
+                        if (ignoreErrors)
+                            break;
+
+                        LOGGER.Error($"{DescribeGlyph(underline, g.MapIndex, g.MapFile)}: {r.AsT1.Value}");
 
                         return null;
                     }
@@ -546,11 +753,14 @@ public static partial class NKFontSerializer {
                     var r = CompileEffectGlyph(
                         g.Lines,
                         strikethrough.Baseline,
-                        strikethrough.Mask ?? config.Defaults.Mask ?? new XmlGlyphMask()
+                        strikethrough.Mask ?? config.Defaults?.Mask ?? new XmlGlyphMask()
                     );
 
                     if (r.IsT1) {
-                        LOGGER.Error($"When compiling the strikethrough glyph the following occured: {r.AsT1.Value}");
+                        if (ignoreErrors)
+                            break;
+
+                        LOGGER.Error($"{DescribeGlyph(strikethrough, g.MapIndex, g.MapFile)}: {r.AsT1.Value}");
 
                         return null;
                     }
@@ -564,15 +774,23 @@ public static partial class NKFontSerializer {
         }
 
         // stage 2 step 4
+        var resolutionStack = new List<GlyphDefNode>(8);
+
         foreach (var g in symbolTable) {
             var node = g.Value;
 
             if (node.State == GlyphDefNodeState.PROCESSED)
                 continue;
 
-            var res = ResolveGlyph(config, node, symbolTable, idTable);
+            var res = ResolveGlyph(config, node, symbolTable, idTable, resolutionStack);
 
             if (res.IsT1) {
+                if (ignoreErrors) {
+                    LOGGER.Warn(res.AsT1.Value);
+
+                    continue;
+                }
+
                 LOGGER.Error(res.AsT1.Value);
 
                 return null;
@@ -588,7 +806,10 @@ public static partial class NKFontSerializer {
             var gl = g.Value.Glyph;
 
             if (gl is null) {
-                LOGGER.Crit($"Uncompiled glyph '{g.Key}'!");
+                if (ignoreErrors)
+                    continue;
+
+                LOGGER.Crit($"{DescribeNode(g.Value)}: Glyph '{FormatSymbol(g.Key)}' remained uncompiled after resolution.");
 
                 return null;
             }
@@ -596,125 +817,155 @@ public static partial class NKFontSerializer {
             glyphs.Add(g.Key, gl);
         }
 
-        return new NKFont(
-            CreateFontInfo(config),
-            glyphs,
-            null,
-            strikethroughGlyph,
-            strikethroughAbove,
-            underlineGlyph,
-            underlineAbove
-        );
+        try {
+            return new NKFont(
+                CreateFontInfo(config),
+                glyphs,
+                null,
+                strikethroughGlyph,
+                strikethroughAbove,
+                underlineGlyph,
+                underlineAbove
+            );
+        }
+        catch (FontSerializerException ex) {
+            LOGGER.Error($"{configDisplay}: {ex.Message}");
+
+            return null;
+        }
     }
 
     private static OneOf<Success<NKGlyph>, Error<string>> ResolveGlyph(
         XmlFontConfig                           config,
         GlyphDefNode                            node,
         Dictionary<NKGlyphSymbol, GlyphDefNode> symbolTable,
-        Dictionary<string, GlyphDefNode>        idTable
+        Dictionary<string, GlyphDefNode>        idTable,
+        List<GlyphDefNode>                      callStack
     ) {
-        if (node.State == GlyphDefNodeState.VISITING)
-            return new Error<string>("Could not link glyphs. Reference loop detected.");
+        if (node.State == GlyphDefNodeState.VISITING) {
+            var cycleStart = callStack.IndexOf(node);
+
+            var cycleChain = cycleStart >= 0
+                ? callStack.Skip(cycleStart).Append(node).Select(DescribeNode)
+                : [DescribeNode(node)];
+
+            return new Error<string>($"Cyclic glyph reference detected: {string.Join(" -> ", cycleChain)}.");
+        }
 
         if (node.State == GlyphDefNodeState.PROCESSED)
             return new Success<NKGlyph>(node.Glyph!);
 
         node.State = GlyphDefNodeState.VISITING;
+        callStack.Add(node);
 
-        switch (node.Def) {
-            case XmlComponentGlyphDef component: {
-                var r = CompileGlyph(
-                    config,
-                    node.Lines,
-                    component.Mask,
-                    component.AlignPoints,
-                    component.AlignPointMarkers ?? config.Defaults.AlignPointMarkers,
-                    component.AlignPointReplace,
-                    component.Baseline
-                );
+        try {
+            var nodeDesc = DescribeNode(node);
 
-                if (r.IsT1)
-                    return new Error<string>(
-                        $"Could not assemble component glyph with ID '{component.Id}'. {r.AsT1.Value}"
+            switch (node.Def) {
+                case XmlComponentGlyphDef component: {
+                    var r = CompileGlyph(
+                        config,
+                        node.Lines,
+                        component.Mask,
+                        component.AlignPoints,
+                        component.AlignPointMarkers ?? config.Defaults?.AlignPointMarkers ?? [],
+                        component.AlignPointReplace,
+                        component.Baseline
                     );
 
-                foreach (var w in r.AsT0.Value.Warnings)
-                    LOGGER.Warn($"While compiling component glyph '{component.Id}', the following occured: {w}");
+                    if (r.IsT1)
+                        return new Error<string>($"{nodeDesc}: {r.AsT1.Value}");
 
-                node.Glyph = r.AsT0.Value.Glyph;
+                    foreach (var w in r.AsT0.Value.Warnings)
+                        LOGGER.Warn($"{nodeDesc}: {w}");
 
-                break;
-            }
-            case XmlLigatureGlyphDef ligature: {
-                var r = CompileGlyph(
-                    config,
-                    node.Lines,
-                    ligature.Mask,
-                    ligature.AlignPoints,
-                    ligature.AlignPointMarkers ?? config.Defaults.AlignPointMarkers,
-                    ligature.AlignPointReplace,
-                    ligature.Baseline
-                );
+                    node.Glyph = r.AsT0.Value.Glyph;
 
-                if (r.IsT1)
-                    return new Error<string>(
-                        $"Could not assemble component glyph with ID '{ligature.Id}'. {r.AsT1.Value}"
+                    break;
+                }
+                case XmlLigatureGlyphDef ligature: {
+                    var r = CompileGlyph(
+                        config,
+                        node.Lines,
+                        ligature.Mask,
+                        ligature.AlignPoints,
+                        ligature.AlignPointMarkers ?? config.Defaults?.AlignPointMarkers ?? [],
+                        ligature.AlignPointReplace,
+                        ligature.Baseline
                     );
 
-                foreach (var w in r.AsT0.Value.Warnings)
-                    LOGGER.Warn($"While compiling ligature glyph '{ligature.Id}', the following occured: {w}");
+                    if (r.IsT1)
+                        return new Error<string>($"{nodeDesc}: {r.AsT1.Value}");
 
-                node.Glyph = r.AsT0.Value.Glyph;
+                    foreach (var w in r.AsT0.Value.Warnings)
+                        LOGGER.Warn($"{nodeDesc}: {w}");
 
-                break;
-            }
-            case XmlCompoundGlyphDef compound: {
-                var mr = ResolveReference(compound.Main, compound.Styles, symbolTable, idTable);
+                    node.Glyph = r.AsT0.Value.Glyph;
 
-                if (mr.IsT1)
-                    return new Error<string>(mr.AsT1.Value);
+                    break;
+                }
+                case XmlCompoundGlyphDef compound: {
+                    if (string.IsNullOrWhiteSpace(compound.Main))
+                        return new Error<string>($"{nodeDesc}: Missing required 'Main' glyph reference.");
 
-                var sr = ResolveReference(compound.Secondary, compound.Styles, symbolTable, idTable);
+                    if (string.IsNullOrWhiteSpace(compound.Secondary))
+                        return new Error<string>($"{nodeDesc}: Missing required 'Secondary' glyph reference.");
 
-                if (sr.IsT1)
-                    return new Error<string>(sr.AsT1.Value);
+                    var mr = ResolveReference(compound.Main, compound.Styles, symbolTable, idTable);
 
-                var mainNode      = mr.AsT0.Value;
-                var secondaryNode = sr.AsT0.Value;
+                    if (mr.IsT1)
+                        return new Error<string>(
+                            $"{nodeDesc}: Unresolved 'Main' reference '{compound.Main}' (styles: {compound.Styles})."
+                        );
 
-                var main = ResolveGlyph(config, mainNode, symbolTable, idTable);
+                    var sr = ResolveReference(compound.Secondary, compound.Styles, symbolTable, idTable);
 
-                if (main.IsT1)
-                    return new Error<string>(main.AsT1.Value);
+                    if (sr.IsT1)
+                        return new Error<string>(
+                            $"{nodeDesc}: Unresolved 'Secondary' reference '{compound.Secondary}' (styles: {compound.Styles})."
+                        );
 
-                var secondary = ResolveGlyph(config, secondaryNode, symbolTable, idTable);
+                    var mainNode      = mr.AsT0.Value;
+                    var secondaryNode = sr.AsT0.Value;
 
-                if (secondary.IsT1)
-                    return new Error<string>(secondary.AsT1.Value);
+                    var main = ResolveGlyph(config, mainNode, symbolTable, idTable, callStack);
 
-                var res = CompileCompoundGlyph(
-                    main.AsT0.Value,
-                    secondary.AsT0.Value,
-                    compound.Align ?? config.Defaults.Align ?? new XmlGlyphAlign(XmlGlyphAlignDirection.TOP)
-                );
+                    if (main.IsT1)
+                        return main.AsT1;
 
-                if (res.IsT1)
-                    return new Error<string>(
-                        $"While compiling the compound glyph '{compound.Id}', the following occured: {res.AsT1.Value}"
+                    var secondary = ResolveGlyph(config, secondaryNode, symbolTable, idTable, callStack);
+
+                    if (secondary.IsT1)
+                        return secondary.AsT1;
+
+                    var res = CompileCompoundGlyph(
+                        node,
+                        mainNode,
+                        main.AsT0.Value,
+                        secondaryNode,
+                        secondary.AsT0.Value,
+                        compound.Align ?? config.Defaults?.Align ?? new XmlGlyphAlign(XmlGlyphAlignDirection.TOP)
                     );
 
-                node.Glyph = res.AsT0.Value;
+                    if (res.IsT1)
+                        return res.AsT1;
 
-                break;
+                    node.Glyph = res.AsT0.Value;
+
+                    break;
+                }
+                default: {
+                    return new Error<string>($"{nodeDesc}: Unsupported glyph definition type '{node.Def.GetType().Name}'.");
+                }
             }
-            default: {
-                return new Error<string>("Weird definition.");
-            }
+
+            node.State = GlyphDefNodeState.PROCESSED;
+
+            return new Success<NKGlyph>(node.Glyph!);
         }
-
-        node.State = GlyphDefNodeState.PROCESSED;
-
-        return new Success<NKGlyph>(node.Glyph!);
+        finally {
+            callStack.RemoveAt(callStack.Count - 1);
+        }
     }
 
     private static OneOf<Success<(NKGlyph Glyph, string[] Warnings)>, Error<string>> CompileGlyph(
@@ -727,17 +978,20 @@ public static partial class NKFontSerializer {
         int                        baseline
     ) {
         if (lines == null)
-            return new Error<string>("The glyph has no content.");
+            return new Error<string>("The glyph has no content (missing or empty 'File').");
+
+        if (lines.Length == 0)
+            return new Error<string>("Glyph file is empty (0 lines).");
 
         List<string> warns = [];
 
         var glyph = NKFontSerializerHelper.CreateFromLines(lines);
 
-        var apr = alignPointReplace ?? config.Defaults.AlignPointReplace ?? new XmlGlyphAlignPointReplace();
+        var apr = alignPointReplace ?? config.Defaults?.AlignPointReplace ?? new XmlGlyphAlignPointReplace();
 
         var detectedAlignPoints = NKFontSerializerHelper.DetectAlignPoints(
             glyph,
-            alignPointMarkers.ToHashSet(),
+            [.. alignPointMarkers],
             apr.Default,
             apr.CustomForg,
             apr.CustomBckg,
@@ -762,7 +1016,7 @@ public static partial class NKFontSerializer {
                 $"An align-point with the same ID ('{ap.Character}') already exists."
             );
 
-        var m = mask ?? config.Defaults.Mask ?? new XmlGlyphMask();
+        var m = mask ?? config.Defaults?.Mask ?? new XmlGlyphMask();
 
         NKFontSerializerHelper.Mask(
             glyph,
@@ -774,7 +1028,7 @@ public static partial class NKFontSerializer {
         var rr = NKFontSerializerHelper.Reduce(glyph);
 
         if (rr.IsT1)
-            return rr.AsT1;
+            return new Error<string>("Glyph has no visible foreground content (all cells are empty or masked as background).");
 
         (glyph, var offset) = rr.AsT0.Value;
 
@@ -787,7 +1041,7 @@ public static partial class NKFontSerializer {
         return new Success<(NKGlyph Glyph, string[] Warnings)>(
             (
                 new NKGlyph(glyph, newBaseline, apc),
-                warns.ToArray()
+                [.. warns]
             )
         );
     }
@@ -798,22 +1052,30 @@ public static partial class NKFontSerializer {
         XmlGlyphMask mask
     ) {
         if (lines == null)
-            return new Error<string>("Glyph contains no content.");
+            return new Error<string>("Glyph has no content (missing or empty 'File').");
 
-        var glyph = NKFontSerializerHelper.CreateFromLines(lines);
+        if (lines.Length == 0)
+            return new Error<string>("Glyph file is empty (0 lines).");
 
-        NKFontSerializerHelper.Mask(glyph, mask.SpaceConf, mask.MapForg, mask.MapBckg);
+        var glyph = DeserializeXmlEffectPrepare(lines, mask);
 
         var result = NKFontSerializerHelper.Reduce(glyph);
 
         if (result.IsT1)
-            return result.AsT1;
+            return new Error<string>("Glyph has no visible foreground content (all cells are empty or masked as background).");
 
         var success     = result.AsT0.Value;
         var bottomTrim  = lines.Length - success.Offset.Y - success.Glyph.GetLength(1);
         var newBaseline = baseline     - bottomTrim;
 
         return new Success<NKGlyph>(new NKGlyph(success.Glyph, newBaseline));
+    }
+
+    private static GlyphCell[,] DeserializeXmlEffectPrepare(string[] lines, XmlGlyphMask mask) {
+        var glyph = NKFontSerializerHelper.CreateFromLines(lines);
+        NKFontSerializerHelper.Mask(glyph, mask.SpaceConf, mask.MapForg, mask.MapBckg);
+
+        return glyph;
     }
 
     private static OneOf<Success<GlyphDefNode>, Error<string>> ResolveReference(
@@ -880,19 +1142,36 @@ public static partial class NKFontSerializer {
     }
 
     private static OneOf<Success<NKGlyph>, Error<string>> CompileCompoundGlyph(
+        GlyphDefNode   compoundNode,
+        GlyphDefNode   mainNode,
         NKGlyph        main,
+        GlyphDefNode   secondaryNode,
         NKGlyph        secondary,
         XmlGlyphAlign? align
     ) {
+        var compoundDesc = DescribeNode(compoundNode);
+
         if (align is not { } a)
-            return new Error<string>("Could not resolve glyph alignment.");
+            return new Error<string>($"{compoundDesc}: Could not resolve glyph alignment (no 'Align' on compound or font defaults).");
+
+        if (!a.IsDirection) {
+            if (!main.AlignPoints.TryGetValue(a.Char, out _))
+                return new Error<string>(
+                    $"{compoundDesc}: Main glyph {DescribeNode(mainNode)} does not contain align point '{FormatChar(a.Char)}'."
+                );
+
+            if (!secondary.AlignPoints.TryGetValue(a.Char, out _))
+                return new Error<string>(
+                    $"{compoundDesc}: Secondary glyph {DescribeNode(secondaryNode)} does not contain align point '{FormatChar(a.Char)}'."
+                );
+        }
 
         var glyph = a.IsDirection
             ? NKGlyph.Combine(main, secondary, a.Direction)
             : NKGlyph.Combine(main, secondary, a.Char);
 
         if (glyph is null)
-            return new Error<string>("Could not combine glyphs.");
+            return new Error<string>($"{compoundDesc}: Could not combine main and secondary glyphs using alignment '{a}'.");
 
         return new Success<NKGlyph>(glyph);
     }
@@ -933,17 +1212,17 @@ public static partial class NKFontSerializer {
     // ------------------------------------------------------------------------ //
 
 
-    private static XmlFontManifest DeserializeManifest(Stream content) => Deserialize<XmlFontManifest>(content, FontSerializerException.ManifestDeserializationFailed);
+    private static XmlFontManifest DeserializeManifest(Stream content, string sourceName = MANIFEST_FILE_NAME) => Deserialize<XmlFontManifest>(content, sourceName, FontSerializerException.ManifestDeserializationFailed);
 
-    private static XmlFontConfig DeserializeConfig(Stream content) => Deserialize<XmlFontConfig>(content, FontSerializerException.ConfDeserializationFailed);
+    private static XmlFontConfig DeserializeConfig(Stream content, string sourceName = CONFIG_FILE_NAME) => Deserialize<XmlFontConfig>(content, sourceName, FontSerializerException.ConfDeserializationFailed);
 
-    private static XmlFontMap DeserializeMap(Stream content) => Deserialize<XmlFontMap>(content, FontSerializerException.MapDeserializationFailed);
+    private static XmlFontMap DeserializeMap(Stream content, string sourceName = MAP_FILE_NAME) => Deserialize<XmlFontMap>(content, sourceName, FontSerializerException.MapDeserializationFailed);
 
-    private static async Task<XmlFontManifest> DeserializeManifestAsync(Stream content) => await DeserializeAsync<XmlFontManifest>(content, FontSerializerException.ManifestDeserializationFailed);
+    private static ValueTask<XmlFontManifest> DeserializeManifestAsync(Stream content, string sourceName = MANIFEST_FILE_NAME) => DeserializeAsync<XmlFontManifest>(content, sourceName, FontSerializerException.ManifestDeserializationFailed);
 
-    private static async Task<XmlFontConfig> DeserializeConfigAsync(Stream content) => await DeserializeAsync<XmlFontConfig>(content, FontSerializerException.ConfDeserializationFailed);
+    private static ValueTask<XmlFontConfig> DeserializeConfigAsync(Stream content, string sourceName = CONFIG_FILE_NAME) => DeserializeAsync<XmlFontConfig>(content, sourceName, FontSerializerException.ConfDeserializationFailed);
 
-    private static async Task<XmlFontMap> DeserializeMapAsync(Stream content) => await DeserializeAsync<XmlFontMap>(content, FontSerializerException.MapDeserializationFailed);
+    private static ValueTask<XmlFontMap> DeserializeMapAsync(Stream content, string sourceName = MAP_FILE_NAME) => DeserializeAsync<XmlFontMap>(content, sourceName, FontSerializerException.MapDeserializationFailed);
 
 
     // --------------------------------------------------------------------------- //
@@ -957,44 +1236,58 @@ public static partial class NKFontSerializer {
     /// </summary>
     /// <typeparam name="TResult">The flags of the object to be deserialized.</typeparam>
     /// <param name="stream">The input stream containing the XML content to deserialize.</param>
+    /// <param name="sourceName">Display file name used in error location reporting.</param>
     /// <param name="fail">Creates an exception in case of deserialization failure.</param>
     /// <returns>
     ///     An instance of <typeparamref name="TResult" /> deserialized from the provided
     ///     stream.
     /// </returns>
-    /// <exception cref="XmlException">
-    ///     Thrown when deserialization fails due to malformed XML or an error in the
-    ///     XML content.
-    /// </exception>
-    private static TResult Deserialize<TResult>(Stream stream, Func<Exception> fail) {
+    private static TResult Deserialize<TResult>(Stream stream, string sourceName, Func<Exception> fail) {
         var serializer = new XmlSerializer(typeof(TResult));
 
         using var reader = new XmlIgnoreNamespaceReader(stream);
 
-        return (TResult)(serializer.Deserialize(reader) ?? throw fail());
+        try {
+            using var _ = DeserializationContext.PushXmlReader(sourceName, reader);
+
+            return (TResult)(serializer.Deserialize(reader) ?? throw fail());
+        }
+        catch (Exception ex) when (ex is not FontSerializerException) {
+            throw CreateRichXmlParseException(sourceName, reader, ex);
+        }
     }
 
-    /// <summary>
-    ///     Deserializes an object of the specified flags <typeparamref name="TResult" /> from a
-    ///     given XML stream.
-    /// </summary>
-    /// <typeparam name="TResult">The flags of the object to be deserialized.</typeparam>
-    /// <param name="stream">The input stream containing the XML content to deserialize.</param>
-    /// <param name="fail">Creates an exception in case of deserialization failure.</param>
-    /// <returns>
-    ///     An instance of <typeparamref name="TResult" /> deserialized from the provided
-    ///     stream.
-    /// </returns>
-    /// <exception cref="XmlException">
-    ///     Thrown when deserialization fails due to malformed XML or an error in the
-    ///     XML content.
-    /// </exception>
-    private static ValueTask<TResult> DeserializeAsync<TResult>(Stream stream, Func<Exception> fail) {
-        var serializer = new XmlSerializer(typeof(TResult));
+    private static ValueTask<TResult> DeserializeAsync<TResult>(Stream stream, string sourceName, Func<Exception> fail) => new(Deserialize<TResult>(stream, sourceName, fail));
 
-        using var reader = new XmlIgnoreNamespaceReader(stream);
+    private static FontSerializerException CreateRichXmlParseException(
+        string                   sourceName,
+        XmlIgnoreNamespaceReader reader,
+        Exception                ex
+    ) {
+        var line   = reader.LineNumber;
+        var column = reader.LinePosition;
+        var detail = ex.Message;
 
-        return new ValueTask<TResult>((TResult)(serializer.Deserialize(reader) ?? throw fail()));
+        if (ex is XmlException xmlEx) {
+            line   = xmlEx.LineNumber;
+            column = xmlEx.LinePosition;
+            detail = $"Invalid XML syntax: {xmlEx.Message}";
+        }
+        else if (ex is InvalidOperationException && ex.InnerException != null) {
+            if (ex.InnerException is XmlException innerXml) {
+                line   = innerXml.LineNumber;
+                column = innerXml.LinePosition;
+                detail = $"Invalid XML syntax: {innerXml.Message}";
+            }
+            else {
+                detail = ex.InnerException.Message;
+            }
+        }
+
+        var parseException = FontSerializerException.XmlParseError(sourceName, line, column, detail, ex);
+        LOGGER.Error(parseException.Message);
+
+        return parseException;
     }
 
     private class XmlIgnoreNamespaceReader : XmlTextReader {
@@ -1003,17 +1296,23 @@ public static partial class NKFontSerializer {
         public override string NamespaceURI => string.Empty;
     }
 
-    private class GlyphDefNode {
-        public GlyphDefNodeState State { get; set; }
-        public XmlGlyphDef       Def   { get; }
-        public string[]?         Lines { get; }
-        public NKGlyph?          Glyph { get; set; }
+    private readonly record struct LoadedGlyphDef(XmlGlyphDef Def, string[]? Lines, int MapIndex, string MapFile);
 
-        public GlyphDefNode(XmlGlyphDef def, string[]? lines) {
-            State = GlyphDefNodeState.UNVISITED;
-            Def   = def;
-            Lines = lines;
-            Glyph = null;
+    private class GlyphDefNode {
+        public GlyphDefNodeState State    { get; set; }
+        public XmlGlyphDef       Def      { get; }
+        public string[]?         Lines    { get; }
+        public int               MapIndex { get; }
+        public string            MapFile  { get; }
+        public NKGlyph?          Glyph    { get; set; }
+
+        public GlyphDefNode(XmlGlyphDef def, string[]? lines, int mapIndex, string mapFile) {
+            State    = GlyphDefNodeState.UNVISITED;
+            Def      = def;
+            Lines    = lines;
+            MapIndex = mapIndex;
+            MapFile  = mapFile;
+            Glyph    = null;
         }
     }
 

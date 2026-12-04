@@ -71,10 +71,12 @@ public sealed class WindowsInputDriver : IInputDriver<WinInputDriverConfig> {
 
     public bool CancelVTQuery(VTQuery request) {
         lock (_queueLock) {
-            var list = _requestQueue.ToList();
+            var list    = _requestQueue.ToList();
             var removed = list.RemoveAll(q => q.Query.Equals(request)) > 0;
+
             if (removed) {
                 _requestQueue.Clear();
+
                 foreach (var item in list)
                     _requestQueue.Enqueue(item);
             }
@@ -158,7 +160,7 @@ public sealed class WindowsInputDriver : IInputDriver<WinInputDriverConfig> {
         foreach (var item in currentRequests) {
             NKConsole.Write(item.Query.GetEscSeq());
 
-            var query = item.Query;
+            var query        = item.Query;
             var parserResult = _parser.Parse(in query, out var response);
 
             LOGGER.Debug(parserResult);

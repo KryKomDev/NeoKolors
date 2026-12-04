@@ -90,6 +90,8 @@ public class SpinnerElement : IElement, ITickableElement {
 
         var frame = frames[Math.Clamp(FrameIndex, 0, frames.Count - 1)];
         var style = context.CurrentStyle.With(FrameStyle.AsT);
-        context.Draw(new AnsiString(frame, style), 0, 0, 0);
+
+        for (var i = 0; i < frame.Length; i++)
+            context.Draw(new AnsiChar(frame[i], style), i, 0, 0);
     }
 }

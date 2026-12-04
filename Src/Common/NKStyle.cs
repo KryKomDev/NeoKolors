@@ -215,7 +215,7 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
         var s = (other._styleData & ~other._styleInherit) | (_styleData & other._styleInherit);
         var u = _underlineStyle.With(other._underlineStyle);
 
-        return new NKStyle(f, b, s, other.InheritedStyles, u);
+        return new NKStyle(f, b, s, _styleInherit & other.InheritedStyles, u);
     }
 
     /// <summary>
@@ -294,9 +294,9 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
     [Pure]
     public NKStyle WithUnderline(NKUnderlineStyle underline) => this with { Underline = Underline.With(underline) };
 
-    private string ToDbgString() => $"FColor: {FColor:p}, BColor: {BColor:p}{StylesToString()}";
+    internal string ToDbgString() => $"{{ FColor: {FColor:p}, BColor: {BColor:p}{StylesToString()} }}";
 
-    public override string ToString() => ToString(null, null);
+    public override string ToString() => ToString(null, CultureInfo.CurrentCulture);
 
     public string ToString(string? format, IFormatProvider? formatProvider) {
         if (string.IsNullOrEmpty(format))
@@ -339,7 +339,7 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
         if (styles.GetIsBlink())
             output.Add("Blink");
 
-        return output.Count != 0 ? $", {string.Join(", ", output.ToArray())}" : "";
+        return output.Count != 0 ? $", {string.Join(", ", [.. output])}" : "";
     }
 
     public          bool Equals(NKStyle other) => _raw0 == other._raw0 && _raw1 == other._raw1;
@@ -372,13 +372,18 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
 
         var sb = new StringBuilder("\e[");
 
+        var offUnderlineBefore = (~next._styleData & ~next.InheritedStyles & prev._styleData).GetIsUnderline();
+
         sb.Append(NKTextStyles.GetEscSeq(prev._styleData, next._styleData, next.InheritedStyles, false));
 
         NKColor.AppendInnerF(sb, prev.FColor, next.FColor);
         NKColor.AppendInnerB(sb, prev.BColor, next.BColor);
         NKColor.AppendInnerU(sb, prev.UColor, next.UColor);
 
-        NKUnderlineType.AppendEscSeq(sb, prev.Underline.Type, next.Underline.Type, false);
+        if (next._styleData.GetIsUnderline() || next.Underline.Type != NKUnderlineType.NORMAL)
+            NKUnderlineType.AppendEscSeq(sb, prev.Underline.Type, next.Underline.Type, false);
+        else if (prev.Underline.Type != NKUnderlineType.NORMAL && !offUnderlineBefore)
+            sb.Append("24;");
 
         if (sb[^1] != ';')
             return string.Empty;
@@ -494,7 +499,7 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
         return true;
     }
 
-    public static bool TryParse([NotNullWhen(true)] string? s, out NKStyle result) => TryParse(s, null, out result);
+    public static bool TryParse([NotNullWhen(true)] string? s, out NKStyle result) => TryParse(s, CultureInfo.CurrentCulture, out result);
 
     public static NKStyle Parse(string? s, IFormatProvider? provider) {
         if (s == null)
@@ -505,7 +510,7 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
             : throw new FormatException($"Invalid style format: '{s}'");
     }
 
-    public static NKStyle Parse([NotNullWhen(true)] string? s) => Parse(s, null);
+    public static NKStyle Parse([NotNullWhen(true)] string? s) => Parse(s, CultureInfo.CurrentCulture);
 
     private static bool TryParseStyleColor(string val, out NKColor color) {
         if (string.IsNullOrEmpty(val)) {
@@ -517,13 +522,14 @@ public readonly record struct NKStyle : IFormattable, IParsable<NKStyle> {
         val = val.Trim();
         var normalized = val.StartsWith('#') ? val : val.Replace('-', '_');
 
-        if (NKColor.TryParse(normalized, null, out color))
+        if (NKColor.TryParse(normalized, CultureInfo.CurrentCulture, out color))
             return true;
 
         if (!normalized.StartsWith('#')                               &&
             normalized.Length > 0                                     &&
             normalized.All(c => "0123456789abcdefABCDEF".Contains(c)) &&
-            NKColor.TryParse("#" + normalized, null, out color))
+            NKColor.TryParse("#" + normalized, CultureInfo.CurrentCulture, out color)
+        )
             return true;
 
         color = default;

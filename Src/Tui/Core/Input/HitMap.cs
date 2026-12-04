@@ -12,8 +12,8 @@ namespace NeoKolors.Tui.Core;
 public class HitMap {
 
     private readonly object          _lock    = new();
-    private readonly List<HitTarget> _targets = new();
-    private readonly List<HitTarget> _staging = new();
+    private readonly List<HitTarget> _targets = [];
+    private readonly List<HitTarget> _staging = [];
     private          bool            _isStaging;
     private          int             _nextPaintOrder;
 

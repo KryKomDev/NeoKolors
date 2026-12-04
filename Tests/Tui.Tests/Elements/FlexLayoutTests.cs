@@ -286,7 +286,7 @@ public class FlexLayoutTests {
                 },
                 sizing: new Sizing(CoreDimension.Auto, CoreDimension.Chars(1))
             ),
-            style: NKBorderStyle.GetRounded()
+            style: NKBorderStyle.GetNormal()
         );
 
         var measured = topBar.Measure(context);
@@ -304,7 +304,7 @@ public class FlexLayoutTests {
 
         var border = new Border(
             new Text(new AnsiString("Inside")),
-            style: NKBorderStyle.GetRounded(),
+            style: NKBorderStyle.GetNormal(),
             sizing: Sizing.Fixed(50, 6)
         );
 

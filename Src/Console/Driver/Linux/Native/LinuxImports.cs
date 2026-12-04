@@ -115,7 +115,7 @@ internal static partial class LinuxImports {
     #region Structures
 
     [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct Termios {
+    internal struct Termios {
         public       uint c_iflag;
         public       uint c_oflag;
         public       uint c_cflag;

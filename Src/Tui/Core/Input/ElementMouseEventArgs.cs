@@ -63,6 +63,12 @@ public class ElementMouseEventArgs {
     public object? Target { get; init; }
 
     /// <summary>
+    ///     Gets whether this event was triggered via keyboard interaction (e.g. Enter, Space,
+    ///     ArrowDown).
+    /// </summary>
+    public bool IsKeyboard { get; init; }
+
+    /// <summary>
     ///     Gets or sets whether this event has been handled.
     ///     When set to true, event propagation/bubbling to parent elements is halted.
     /// </summary>
@@ -88,7 +94,8 @@ public class ElementMouseEventArgs {
         bool         isClick,
         bool         isMove,
         bool         isHover,
-        object?      target
+        object?      target,
+        bool         isKeyboard = false
     ) {
         Button         = button;
         GlobalPosition = globalPosition;
@@ -100,6 +107,7 @@ public class ElementMouseEventArgs {
         IsMove         = isMove;
         IsHover        = isHover;
         Target         = target;
+        IsKeyboard     = isKeyboard;
         Handled        = false;
     }
 

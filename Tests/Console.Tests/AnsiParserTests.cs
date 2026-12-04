@@ -292,10 +292,10 @@ public class AnsiParserTests {
 
         Assert.Equal(AnsiParser.ParserResult.SUCCESS, result);
         Assert.NotNull(response);
-        Assert.Equal(VTQueryType.OSC, response.Value.Type);
+        Assert.Equal(VTQueryType.OSC,                    response.Value.Type);
         Assert.Equal(EscapeCodes.OscMode.REDEFINE_COLOR, response.Value.OscMode);
-        Assert.Equal(1, response.Value.RedefineColorResponse.Index);
-        Assert.Equal(NKColor.FromRgb(255, 0, 0), response.Value.RedefineColorResponse.Color);
+        Assert.Equal(1,                                  response.Value.RedefineColorResponse.Index);
+        Assert.Equal(NKColor.FromRgb(255, 0, 0),         response.Value.RedefineColorResponse.Color);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public class AnsiParserTests {
 
         Assert.Equal(AnsiParser.ParserResult.SUCCESS, result);
         Assert.NotNull(response);
-        Assert.Equal(1, response.Value.RedefineColorResponse.Index);
+        Assert.Equal(1,                          response.Value.RedefineColorResponse.Index);
         Assert.Equal(NKColor.FromRgb(0, 255, 0), response.Value.RedefineColorResponse.Color);
     }
 
@@ -316,8 +316,8 @@ public class AnsiParserTests {
 
         Assert.Equal(AnsiParser.ParserResult.SUCCESS, result);
         Assert.NotNull(response);
-        Assert.Equal(2, response.Value.RedefineColorsResponse.Count);
-        Assert.Equal(NKColor.FromRgb(0, 0, 0), response.Value.RedefineColorsResponse[0]);
+        Assert.Equal(2,                          response.Value.RedefineColorsResponse.Count);
+        Assert.Equal(NKColor.FromRgb(0,   0, 0), response.Value.RedefineColorsResponse[0]);
         Assert.Equal(NKColor.FromRgb(255, 0, 0), response.Value.RedefineColorsResponse[1]);
     }
 

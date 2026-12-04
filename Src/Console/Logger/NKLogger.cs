@@ -274,14 +274,14 @@ public sealed class NKLogger : ILogger, IDisposable {
         return (Level & nkLevel) != NONE;
     }
 
-    public IDisposable BeginScope<TState>(TState state) where TState : notnull => ScopeProvider?.Push(state) ?? NullScope.Instance;
+    public IDisposable BeginScope<TState>(TState state) where TState : notnull => ScopeProvider?.Push(state) ?? NullScope.INSTANCE;
 
     public void Dispose() {
         _writer?.Dispose();
     }
 
     private sealed class NullScope : IDisposable {
-        public static readonly NullScope Instance = new();
+        public static readonly NullScope INSTANCE = new();
         public                 void      Dispose() { }
     }
 }

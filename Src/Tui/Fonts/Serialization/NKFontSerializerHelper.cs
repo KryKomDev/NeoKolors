@@ -124,7 +124,7 @@ internal static class NKFontSerializerHelper {
                         };
         }
 
-        return (alignPoints, failed.ToArray());
+        return (alignPoints, [.. failed]);
     }
 
     /// <summary>

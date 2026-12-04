@@ -65,7 +65,7 @@ public class CommandParser {
                         where n.Name == t.Value
                         select n;
 
-        var ns = selection as NodeInfo[] ?? selection.ToArray();
+        var ns = selection as NodeInfo[] ?? [.. selection];
 
         // if there is a node with the same name as the literal, parse its arguments
         if (ns.Length != 0) {

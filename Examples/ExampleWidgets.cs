@@ -11,13 +11,11 @@
 #:project ../Src/Tui/Widgets/NeoKolors.Tui.Widgets.csproj
 
 using System.Text;
-using Metriks;
 using NeoKolors.Common;
 using NeoKolors.Console;
 using NeoKolors.Tui.Core;
 using NeoKolors.Tui.Elements;
-using NeoKolors.Tui.Widgets.Elements;
-using NeoKolors.Tui.Widgets.Live;
+using NeoKolors.Tui.Widgets;
 
 // =============================================================================
 //  NeoKolors.Tui.Widgets & Inline Lifecycle Showcase
@@ -105,7 +103,7 @@ var spinnerGrid = new Flex(
 
 await NKWidgets.LiveAsync(
     spinnerGrid,
-    async ctx => {
+    async _ => {
         await Task.Delay(2500);
     },
     fps: 20,
@@ -177,7 +175,7 @@ var compositeCard = new Border(
             )
         }
     ),
-    style: NKBorderStyle.GetRounded()
+    style: NKBorderStyle.GetNormal()
 );
 
 await NKWidgets.LiveAsync(

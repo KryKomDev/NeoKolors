@@ -62,7 +62,7 @@ public class CommandNodeCollection : IEnumerable<NodeInfo> {
 
     public bool AllowDefaultNode => _allowDefaultNode;
 
-    public NodeInfo[] Nodes => _nodes.Values.ToArray();
+    public NodeInfo[] Nodes => [.. _nodes.Values];
 
     /// <summary>
     ///     Represents a collection of command nodes, allowing for the addition and retrieval of

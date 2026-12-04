@@ -6,7 +6,7 @@ using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class Flex : IElement {
+public class Flex : IElementContainer {
     public Bindable<IReadOnlyList<IElement>> Children       { get; init; }
     public Bindable<FlexDirection>           Direction      { get; init; } = FlexDirection.ROW;
     public Bindable<JustifyContent>          JustifyContent { get; init; } = NeoKolors.Tui.Core.JustifyContent.START;
@@ -15,10 +15,14 @@ public class Flex : IElement {
     public Bindable<Spacing>                 Padding        { get; init; } = default;
     public Bindable<Spacing>                 Margin         { get; init; } = default;
     public Bindable<Sizing>                  Sizing         { get; init; } = default;
+    public Bindable<ZIndex?>                 ZIndex         { get; init; } = default;
 
     public Flex(params IElement[] children) {
         Children = children;
     }
+
+    /// <inheritdoc />
+    public IEnumerable<IElement> GetChildren() => Children.AsT ?? [];
 
     public Flex(
         Bindable<IReadOnlyList<IElement>> children,
@@ -28,7 +32,8 @@ public class Flex : IElement {
         Bindable<int>                     gap            = default,
         Bindable<Spacing>                 padding        = default,
         Bindable<Spacing>                 margin         = default,
-        Bindable<Sizing>                  sizing         = default
+        Bindable<Sizing>                  sizing         = default,
+        Bindable<ZIndex?>                 zIndex         = default
     ) {
         Children = children;
 
@@ -52,6 +57,9 @@ public class Flex : IElement {
 
         if (sizing.Value is not null)
             Sizing = sizing;
+
+        if (zIndex.Value is not null)
+            ZIndex = zIndex;
     }
 
     public static Flex Row(params IElement[] children) => new(children) { Direction = FlexDirection.ROW };
@@ -319,11 +327,14 @@ public class Flex : IElement {
 
             var childGlobalOffset = contentOrigin + childRelativePos;
 
-            using (context.PushScope(
+            using (
+                context.PushScope(
                     childGlobalOffset,
                     new Rect2D(Point2D.Zero,              childSize),
-                    contextArea: new Rect2D(Point2D.Zero, childSize)
-                )) {
+                    contextArea: new Rect2D(Point2D.Zero, childSize),
+                    zIndex: ZIndex.AsT?.GetValue(context.ZIndex) ?? context.ZIndex
+                )
+            ) {
                 items[i].Element.Render(context, childSize);
             }
 

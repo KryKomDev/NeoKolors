@@ -113,6 +113,7 @@ public class LinuxDriverTests {
     [LinuxFact]
     public void LinuxInputDriverConfig_WithExpressions_CreateUpdatedCopies() {
         var config = new LinuxInputDriverConfig();
+
         var updated = config with {
             MouseReportLevel = ReportedMouseEvents.ALL,
             MouseReportProtocol = MouseReportProtocol.X10

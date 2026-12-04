@@ -11,20 +11,31 @@ lifecycle management.
 
 The framework is composed of specialized modules:
 
-- **`NeoKolors.Tui.Core`**: Double-buffered `NKCharCanvas` and `NKCharScreen`, diff-based ANSI
-  flusher, custom border styling (`NKBorderStyle`), cell layering (`ZLayers`), profiler, and spatial
-  hit-maps (`HitMap`).
+- **`NeoKolors.Tui.Core`**: Double-buffered `NKCharCanvas`, `NKCharScreen`, and `NKInlineScreen`,
+  diff-based ANSI flusher, scoped `RenderContext`, border/table styles (`NKBorderStyle`,
+  `NKTableStyle`),
+  layout primitives (`Dimension`, `Sizing`, `Spacing`), reactive `Signal<T>`/`Bindable<T>`, cell
+  layering (`ZLayers`), profiler, and spatial hit-maps (`HitMap`).
 - **`NeoKolors.Tui.Elements`**: Declarative UI components including `Flex`, `Grid`, `Table`,
-  `Border`, `Button`, `List`, `Text`, and mouse event dispatching (`ElementsMouseDispatcher`).
+  `Border`, `Button`, `TextInput`, `NumberInput`, `Slider`, `SelectionList`, `SelectionGroup`,
+  `Dropdown`, `Popup`, `PopupWindow`, `ScrollViewer`, `List`, `Text`, `SpinnerElement`,
+  `ProgressBarElement`, `StatusElement`, `ElementsMouseDispatcher`, and
+  `ElementsKeyboardDispatcher`.
+- **`NeoKolors.Tui.Widgets`**: High-level inline CLI helpers (`NKWidgets.StatusAsync`,
+  `ProgressAsync`,
+  `LiveAsync`, `Render`) for standard console streams.
 - **`NeoKolors.Tui.Lifecycle.Core`**: State-driven lifecycle engine (`ILifecycle`,
   `LifecycleController`), high-precision frame timing (`FrameClock`), fixed-timestep physics
-  accumulator (`FixedTimestepAccumulator`), and scene management (`SceneStack`).
+  accumulator (`FixedTimestepAccumulator`), and scene management (`SceneStack<TContext>`).
 - **`NeoKolors.Tui.Lifecycle.Apps`**: Application hosting infrastructure (`AppLifecycleHost`,
   `NKAppView`) with throttled and lazy execution strategies.
+- **`NeoKolors.Tui.Lifecycle.Inline`**: Inline rendering host (`InlineLifecycleHost`,
+  `InlineContext`).
 - **`NeoKolors.Tui.Lifecycle.Game2D`**: Dedicated 2D game loop, 2D camera viewport, and multi-stage
   rendering pipelines.
-- **`NeoKolors.Tui.Fonts`**: Dynamic terminal typography engine supporting XML V3 definitions and
-  MessagePack binary `.nkf` assets.
+- **`NeoKolors.Tui.Fonts` & `Assets`**: Dynamic terminal typography engine supporting XML V3
+  definitions,
+  FIGlet fonts, and MessagePack binary `.nkf` assets.
 
 ---
 
@@ -34,12 +45,16 @@ The framework is composed of specialized modules:
 
 UI screens are assembled from modular components implementing `IElement`:
 
-- **Layout Panels**: `Flex` (row/column direction, justify content, alignment, gap, wrapping),
-  `Grid` (multi-row and multi-column tabular layout with Star and Auto sizing).
-- **Framing & Presentation**: `Border` (customizable outlines, rounded corners, padding, titles),
-  `Table` (formatted column grids), `List` (bullet/numbered lists).
-- **Interactive Controls**: `Button` (click handling, hover and pressed styling).
-- **Text & Visuals**: `Text` (plain and ANSI strings, word wrapping, alignment).
+- **Layout Containers**: `Flex` (row/column direction, justify content, alignment, gap),
+  `Grid` (multi-row and multi-column layouts with `Dimension.Fr`, `Percent`, `Chars`, `FitContent`),
+  `ScrollViewer` (clipped scrollable viewports).
+- **Framing & Data**: `Border` (`NKBorderStyle`), `Table` (`NKTableStyle`), `List` (`ListPoints`).
+- **Interactive & Form Controls**: `Button`, `TextInput`, `NumberInput`, `NumberPicker`, `Slider`,
+  `SelectionList<T>`, `SelectionGroup`, `SelectableItem`, `Dropdown`, `DropdownButton`.
+- **Overlays & Feedback**: `Popup`, `PopupWindow` (`Alert`, `Confirm`, `Prompt`), `SpinnerElement`,
+  `ProgressBarElement`, `StatusElement`.
+- **Text & Visuals**: `Text` (plain, `AnsiString`, reactive `Func<AnsiString>`, custom
+  `IAsciiFont`).
 
 ### 2.2 Layout & Double-Buffered Rendering
 
@@ -77,40 +92,41 @@ using NeoKolors.Tui.Lifecycle.Apps;
 Console.OutputEncoding = Encoding.UTF8;
 
 // 1. Initialize screen, hit map, and lifecycle host
-var screen = new NKCharScreen(NKConsole.WindowSize);
+var size = NKConsole.WindowSize;
+var screen = new NKCharScreen(size.X > 0 ? size : new Size2D(80, 24));
 var hitMap = new HitMap();
 var mouseDispatcher = new ElementsMouseDispatcher();
 var host = new AppLifecycleHost();
 var loopStrategy = new ThrottledAppLoopStrategy { ActiveFps = 60 };
+var clicked = new Signal<bool>(false);
 
 // 2. Build the visual UI tree
 IElement BuildUi() {
-    var flex = new Flex {
-        Direction = FlexDirection.Column,
-        Justify = FlexJustify.Center,
-        Align = FlexAlign.Center,
-        Width = screen.Size.X,
-        Height = screen.Size.Y
-    };
+    var btn = Button.FromText(
+        clicked.Value ? " [ Clicked! ] " : " [ Click Me ] ",
+        onClick: _ => {
+            clicked.Value = true;
+            view.RootElement = BuildUi();
+            view.Invalidate();
+            loopStrategy.SignalWakeup();
+        },
+        normalStyle: new NKStyle(NKColor.White, NKColor.FromRgb(40, 80, 160)),
+        hoverStyle: new NKStyle(NKColor.White, NKColor.FromRgb(60, 120, 240))
+    );
 
-    var btn = new Button {
-        Text = " [ Click Me ] ",
-        NormalStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(40, 80, 160)),
-        HoverStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(60, 120, 240))
-    };
+    var border = new Border(
+        element: btn,
+        style: NKBorderStyle.GetNormal(NKColor.FromRgb(0, 220, 180)),
+        padding: new Spacing(Dimension.Chars(1), Dimension.Chars(2))
+    );
 
-    btn.OnClick += () => {
-        btn.Text = " [ Clicked! ] ";
-        view.Invalidate();
-        loopStrategy.SignalWakeup();
-    };
-
-    flex.Add(new Border(btn) {
-        Title = " My TUI App ",
-        Style = NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180))
-    });
-
-    return flex;
+    return new Flex(
+        children: new IElement[] { border },
+        direction: FlexDirection.COLUMN,
+        justifyContent: JustifyContent.CENTER,
+        alignItems: FlexAlign.CENTER,
+        sizing: new Sizing(Dimension.Chars(screen.Width), Dimension.Chars(screen.Height))
+    );
 }
 
 // 3. Connect view presenter
@@ -124,7 +140,7 @@ NKConsole.Mouse += m => {
 };
 
 NKConsole.Key += k => {
-    if (k.Down && (k.Key == KeyCode.ESCAPE || k.Char == 'q'))
+    if (k.Down && (k.Key == KeyCode.ESCAPE || k.Char is 'q' or 'Q'))
         host.RequestClose();
 };
 
@@ -132,12 +148,15 @@ NKConsole.Key += k => {
 try {
     NKConsole.HideCursor();
     NKConsole.EnableAltBuffer();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.ALL;
+    NKConsole.StartInputInterception();
     host.Start();
 
-    while (host.State != LifecycleState.STOPPED) {
-        loopStrategy.Tick(host, view);
-    }
+    loopStrategy.Run(host, view);
 } finally {
+    host.Stop();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.NONE;
+    NKConsole.StopInputInterception();
     NKConsole.DisableAltBuffer();
     NKConsole.ShowCursor();
 }

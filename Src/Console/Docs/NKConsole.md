@@ -39,8 +39,16 @@ NKConsole.WriteLineF("{0}ERROR:{1} Action failed.", NKColor.Red, NKColor.Default
 ### Styled Struct Writing
 
 ```csharp
-var myStyle = new NKStyle(NKColor.FromRgb(0, 255, 0), NKColor.Inherit, TextStyles.Bold);
+var myStyle = new NKStyle(NKColor.FromRgb(0, 255, 0), NKColor.Inherit, NKTextStyles.BOLD);
 NKConsole.WriteLine("Success Output", myStyle);
+```
+
+### Sixel Image Output (`WriteSixel`)
+
+On Sixel-capable terminals, you can print `SkiaSharp.SKBitmap` images directly:
+
+```csharp
+NKConsole.WriteSixel(bitmap);
 ```
 
 ---
@@ -97,12 +105,15 @@ NKConsole.EnableAltBuffer();
 // 2. Hide the blinking text cursor for cleaner UI redraws
 NKConsole.HideCursor();
 
-// 3. Enable bracketed paste and mouse coordinate tracking
-NKConsole.EnableMouseReporting(MouseReportingLevel.ALL);
+// 3. Configure mouse coordinate tracking & start input interception
+NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.ALL;
+NKConsole.StartInputInterception();
 
 // ... Run application loop ...
 
 // 4. Cleanup on exit
+NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.NONE;
+NKConsole.StopInputInterception();
 NKConsole.ShowCursor();
 NKConsole.DisableAltBuffer();
 ```
@@ -114,17 +125,28 @@ NKConsole.DisableAltBuffer();
 Instead of blocking threads with `Console.ReadKey()`, subscribe to input event channels:
 
 ```csharp
-// Subscribe to key press events
-NKConsole.KeyDown += (KeyEventArgs e) => {
-    if (e.Key == KeyCode.Escape) {
+// Subscribe to key events (Down/Up, KeyCode, Modifiers)
+NKConsole.Key += (KeyEventArgs e) => {
+    if (e.Down && e.Key == KeyCode.ESCAPE) {
         NKConsole.WriteLine("Exit request received.");
     }
 };
 
-// Subscribe to mouse clicks and scrolls
-NKConsole.Mouse += (MouseEvent e) => {
-    if (e.Action == MouseAction.CLICK) {
-        NKConsole.WriteLine($"Clicked at cell coordinates: X={e.Position.X}, Y={e.Position.Y}");
+// Subscribe to mouse clicks, moves, and scrolls
+NKConsole.Mouse += (MouseEventArgs e) => {
+    if (e.IsPress) {
+        NKConsole.WriteLine($"Pressed {e.Button} at cell coordinates: X={e.Position.X}, Y={e.Position.Y}");
     }
 };
 ```
+
+---
+
+## 5. Asynchronous Virtual Terminal Queries
+
+`NKConsole` also supports async VT queries to inspect terminal capabilities at runtime:
+
+- `GetAltBufStateAsync()`
+- `GetBuffSizeChAsync()` / `GetBuffSizePxAsync()`
+- `GetCellSizePxAsync()`
+- `GetVTInfo()`

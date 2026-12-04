@@ -113,7 +113,7 @@ public readonly struct XmlGlyphMask {
                 }
             }
 
-        output = new XmlGlyphMask(spaceConf == XmlSpaceMask.INVALID ? XmlSpaceMask.UNSPECIFIED : spaceConf, mapForg.ToArray(), mapBckg.ToArray());
+        output = new XmlGlyphMask(spaceConf == XmlSpaceMask.INVALID ? XmlSpaceMask.UNSPECIFIED : spaceConf, [.. mapForg], [.. mapBckg]);
 
         return true;
     }

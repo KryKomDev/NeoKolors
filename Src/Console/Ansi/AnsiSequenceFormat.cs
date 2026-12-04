@@ -18,9 +18,10 @@ internal record AnsiSequenceFormat {
     private readonly int      _maxLength;
 
     private AnsiSequenceFormat(
-        [StringSyntax(StringSyntaxAttribute.Regex)] string format,
-        int                                                maxLength,
-        params string[]                                    terminators
+        [StringSyntax(StringSyntaxAttribute.Regex)]
+        string format,
+        int             maxLength,
+        params string[] terminators
     ) {
         _format      = format;
         _maxLength   = maxLength;
@@ -46,13 +47,13 @@ internal record AnsiSequenceFormat {
         if (value.Length > _maxLength)
             return MatchType.TOO_LONG;
 
-        foreach (var terminator in _terminators) {
+        foreach (var terminator in _terminators)
             if (value.EndsWith(terminator, StringComparison.Ordinal)) {
                 var content = value[..^terminator.Length];
+
                 if (Regex.IsMatch(content, _format))
                     return MatchType.MATCH;
             }
-        }
 
         return MatchType.NO_MATCH;
     }

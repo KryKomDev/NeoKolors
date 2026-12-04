@@ -9,7 +9,7 @@ namespace NeoKolors.Console;
 /// </summary>
 public sealed class CompositeLogWriter : ILogWriter, IAsyncDisposable {
 
-    private readonly List<ILogWriter> _writers = new();
+    private readonly List<ILogWriter> _writers = [];
     private          bool             _disposed;
 
     /// <summary>

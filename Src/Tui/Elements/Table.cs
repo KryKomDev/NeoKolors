@@ -7,7 +7,7 @@ using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class Table : IElement {
+public class Table : IElementContainer {
     public Bindable<IReadOnlyList<IElement>?>        Headers                  { get; init; } = default;
     public Bindable<IReadOnlyList2D<IElement>>       Data                     { get; init; }
     public Bindable<ITableStyle>                     Style                    { get; init; } = NKTableStyle.GetRounded();
@@ -19,6 +19,7 @@ public class Table : IElement {
     public Bindable<VerticalAlign>                   DefaultVerticalAlignment { get; init; } = VerticalAlign.TOP;
     public Bindable<Spacing>                         CellPadding              { get; init; } = new Spacing(Dimension.Chars(0), Dimension.Chars(1));
     public Bindable<Spacing>                         Margin                   { get; init; } = default;
+    public Bindable<bool>                            StickyHeader             { get; init; } = false;
 
     /// <summary>
     ///     Convenience alias for <see cref="Data" />.
@@ -30,6 +31,27 @@ public class Table : IElement {
 
     public Table(IReadOnlyList2D<IElement> data) {
         Data = data;
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<IElement> GetChildren() {
+        var headers = Headers.AsT;
+
+        if (headers != null)
+            foreach (var h in headers)
+                if (h != null)
+                    yield return h;
+
+        var data = Data.AsT;
+
+        if (data != null)
+            for (var r = 0; r < data.YCount; r++)
+            for (var c = 0; c < data.XCount; c++) {
+                var cell = data[c, r];
+
+                if (cell != null)
+                    yield return cell;
+            }
     }
 
     public Table(
@@ -129,7 +151,7 @@ public class Table : IElement {
 
     public static List2D<IElement> FromRows(IReadOnlyList<IReadOnlyList<IElement>> rows) {
         if (rows == null || rows.Count == 0)
-            return new List2D<IElement>();
+            return [];
 
         var numRows = rows.Count;
         var numCols = 0;
@@ -156,7 +178,7 @@ public class Table : IElement {
 
     public static List2D<IElement> FromColumns(IReadOnlyList<IReadOnlyList<IElement>> columns) {
         if (columns == null || columns.Count == 0)
-            return new List2D<IElement>();
+            return [];
 
         var numCols = columns.Count;
         var numRows = 0;
@@ -510,66 +532,139 @@ public class Table : IElement {
         var style = Style.AsT ?? NKTableStyle.GetRounded();
 
         var tableOrigin = new Point2D(margin.Left, margin.Top);
+        var offsets     = style.GetElementOffsets(elements);
+
+        var stickyShiftY     = 0;
+        var stickyBandHeight = 0;
+        var stickyGlobalY    = 0;
+
+        if (StickyHeader.AsT && hasHeader) {
+            var bodyLocalStartY = numRows > 1
+                ? offsets[1, 0].Y
+                : offsets[0, 0].Y + elements[0, 0].Y;
+
+            stickyBandHeight = Math.Max(0, bodyLocalStartY);
+
+            var tableGlobalTop = context.Origin.Y + tableOrigin.Y;
+            var clipTop        = context.Clip?.LowerY ?? tableGlobalTop;
+            var rawShift       = clipTop - tableGlobalTop;
+
+            if (rawShift > 0 && stickyBandHeight > 0) {
+                var tableTotalH = style.GetTotalSize(elements).Y;
+                stickyShiftY  = Math.Min(rawShift, Math.Max(0, tableTotalH - stickyBandHeight));
+                stickyGlobalY = tableGlobalTop + stickyShiftY;
+            }
+        }
+
+        if (stickyShiftY > 0) {
+            var baseClip = context.Clip ?? context.CanvasBounds;
+
+            // 1. Render body chrome and body rows clipped strictly below the sticky header band
+            var bodyClipTop = stickyGlobalY + stickyBandHeight;
+
+            if (bodyClipTop < baseClip.HigherY && numRows > 1) {
+                var bodyClip = new Rect2D(
+                    baseClip.LowerX,
+                    bodyClipTop,
+                    baseClip.HigherX,
+                    baseClip.HigherY
+                );
+
+                using (context.PushGlobalClip(bodyClip)) {
+                    style.Draw(context.Origin + tableOrigin, elements, context.Canvas, context.ZIndex);
+
+                    for (var r = 1; r < numRows; r++)
+                    for (var c = 0; c < numCols; c++)
+                        RenderCell(context, matrix[r, c], tableOrigin + offsets[r, c], elements[r, c], cellPadding, c, false);
+                }
+            }
+
+            // 2. Render sticky header chrome and header row pinned at the top of the visible band
+            var headerClipH = Math.Min(stickyBandHeight, Math.Max(0, baseClip.HigherY - stickyGlobalY));
+
+            if (headerClipH > 0) {
+                var headerClip = new Rect2D(
+                    baseClip.LowerX,
+                    stickyGlobalY,
+                    baseClip.HigherX,
+                    stickyGlobalY + headerClipH
+                );
+
+                using (context.PushGlobalClip(headerClip))
+                using (context.PushOffset(0, stickyShiftY)) {
+                    style.Draw(context.Origin + tableOrigin, elements, context.Canvas, context.ZIndex);
+
+                    for (var c = 0; c < numCols; c++)
+                        RenderCell(context, matrix[0, c], tableOrigin + offsets[0, c], elements[0, c], cellPadding, c, true);
+                }
+            }
+
+            return;
+        }
 
         style.Draw(context.Origin + tableOrigin, elements, context.Canvas, context.ZIndex);
-
-        var offsets = style.GetElementOffsets(elements);
 
         for (var r = 0; r < numRows; r++) {
             var isHeader = hasHeader && r == 0;
 
-            for (var c = 0; c < numCols; c++) {
-                var cell = matrix[r, c];
+            for (var c = 0; c < numCols; c++)
+                RenderCell(context, matrix[r, c], tableOrigin + offsets[r, c], elements[r, c], cellPadding, c, isHeader);
+        }
+    }
 
-                if (cell is null)
-                    continue;
+    private void RenderCell(
+        RenderContext   context,
+        IElement?       cell,
+        Point2D         cellBoxOffset,
+        Size2D          cellBoxSize,
+        ResolvedSpacing cellPadding,
+        int             col,
+        bool            isHeader
+    ) {
+        if (cell is null)
+            return;
 
-                var cellBoxOffset = tableOrigin + offsets[r, c];
-                var cellBoxSize   = elements[r, c];
+        var childAreaOffset = cellBoxOffset + cellPadding.Offset;
 
-                var childAreaOffset = cellBoxOffset + cellPadding.Offset;
+        var childAreaSize = new Size2D(
+            Math.Max(0, cellBoxSize.X - cellPadding.Horizontal),
+            Math.Max(0, cellBoxSize.Y - cellPadding.Vertical)
+        );
 
-                var childAreaSize = new Size2D(
-                    Math.Max(0, cellBoxSize.X - cellPadding.Horizontal),
-                    Math.Max(0, cellBoxSize.Y - cellPadding.Vertical)
-                );
+        if (childAreaSize.X <= 0 || childAreaSize.Y <= 0)
+            return;
 
-                if (childAreaSize.X <= 0 || childAreaSize.Y <= 0)
-                    continue;
+        var (hAlign, vAlign) = GetCellAlignment(col, isHeader);
 
-                var (hAlign, vAlign) = GetCellAlignment(c, isHeader);
+        var desired = cell.Measure(new LayoutContext(childAreaSize, context.Size));
 
-                var desired = cell.Measure(new LayoutContext(childAreaSize, context.Size));
+        var renderW = Math.Min(childAreaSize.X, desired.X);
+        var renderH = Math.Min(childAreaSize.Y, desired.Y);
 
-                var renderW = Math.Min(childAreaSize.X, desired.X);
-                var renderH = Math.Min(childAreaSize.Y, desired.Y);
+        if (renderW <= 0 || renderH <= 0)
+            return;
 
-                if (renderW <= 0 || renderH <= 0)
-                    continue;
+        var offsetX = hAlign switch {
+            HorizontalAlign.CENTER => Math.Max(0, childAreaSize.X - renderW) / 2,
+            HorizontalAlign.RIGHT  => Math.Max(0, childAreaSize.X - renderW),
+            _                      => 0
+        };
 
-                var offsetX = hAlign switch {
-                    HorizontalAlign.CENTER => Math.Max(0, childAreaSize.X - renderW) / 2,
-                    HorizontalAlign.RIGHT  => Math.Max(0, childAreaSize.X - renderW),
-                    _                      => 0
-                };
+        var offsetY = vAlign switch {
+            VerticalAlign.CENTER => Math.Max(0, childAreaSize.Y - renderH) / 2,
+            VerticalAlign.BOTTOM => Math.Max(0, childAreaSize.Y - renderH),
+            _                    => 0
+        };
 
-                var offsetY = vAlign switch {
-                    VerticalAlign.CENTER => Math.Max(0, childAreaSize.Y - renderH) / 2,
-                    VerticalAlign.BOTTOM => Math.Max(0, childAreaSize.Y - renderH),
-                    _                    => 0
-                };
+        var childOffset     = childAreaOffset + new Point2D(offsetX, offsetY);
+        var childRenderSize = new Size2D(renderW, renderH);
 
-                var childOffset     = childAreaOffset + new Point2D(offsetX, offsetY);
-                var childRenderSize = new Size2D(renderW, renderH);
-
-                using (context.PushScope(
-                        childOffset,
-                        new Rect2D(Point2D.Zero,              childRenderSize),
-                        contextArea: new Rect2D(Point2D.Zero, childRenderSize)
-                    )) {
-                    cell.Render(context, childRenderSize);
-                }
-            }
+        using (context.PushScope(
+                childOffset,
+                new Rect2D(Point2D.Zero,              childRenderSize),
+                contextArea: new Rect2D(Point2D.Zero, childRenderSize)
+            )) {
+            cell.Render(context, childRenderSize);
         }
     }
 }

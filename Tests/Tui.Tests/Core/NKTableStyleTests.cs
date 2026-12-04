@@ -239,7 +239,7 @@ public class NKTableStyleTests {
 
     [Fact]
     public void Constructor_FromBorderStyle_CopiesBorderChars() {
-        var border = NKBorderStyle.GetRounded(new NKStyle(ConsoleColor.Cyan));
+        var border = NKBorderStyle.GetNormal(new NKStyle(ConsoleColor.Cyan));
         var table  = new NKTableStyle(border);
 
         Assert.Equal(border.TopLeft,     table.TopLeft);

@@ -13,7 +13,6 @@ using System.Globalization;
 using System.Text;
 using NeoKolors.Common;
 using NeoKolors.Console;
-using NeoKolors.Console.Ansi;
 using NeoKolors.Console.Exceptions;
 using NeoKolors.Tui.Elements;
 using NeoKolors.Tui.Widgets;
@@ -46,9 +45,6 @@ NKConsole.WriteLine();
 // 2. Querying 16 Basic Colors via Batched OSC 4 Query
 NKConsole.WriteLine("Sending batched OSC 4 query for colors 0-15...".AddStyle(NKTextStyles.ITALIC));
 var queryIndices = Enumerable.Range(0, 16).ToArray();
-var query        = VTQuery.RequestRedefineColors(queryIndices);
-NKConsole.WriteLine($"Sequence: {query.GetEscSeq().Replace("\e", "\\e").Replace("\a", "\\a")}".AddColor(0x94a3b8));
-NKConsole.WriteLine();
 
 IReadOnlyDictionary<int, NKColor>? queriedColors  = null;
 var                                querySupported = false;
@@ -71,7 +67,7 @@ else {
     }
     catch (VTQueryTimeoutException ex) {
         NKConsole.WriteLine(
-            $"[⚠] Query timed out ({ex.Timeout.TotalSeconds:0.#}s): Terminal emulator did not respond to OSC 4 query."
+            $"[!] Query timed out ({ex.Timeout.TotalSeconds:0.#}s): Terminal emulator did not respond to OSC 4 query."
                 .AddColor(0xf59e0b)
         );
     }

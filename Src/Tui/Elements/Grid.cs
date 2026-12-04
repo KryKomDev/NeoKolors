@@ -6,10 +6,10 @@ using NeoKolors.Tui.Core;
 
 namespace NeoKolors.Tui.Elements;
 
-public class Grid : IElement {
+public class Grid : IElementContainer {
     public Bindable<IReadOnlyList<Dimension>> Columns   { get; init; } = Array.Empty<Dimension>();
     public Bindable<IReadOnlyList<Dimension>> Rows      { get; init; } = Array.Empty<Dimension>();
-    public Bindable<IReadOnlyList<GridCell>>  Children  { get; init; } = Array.Empty<GridCell>();
+    public Bindable<IReadOnlyList<GridCell>>  Children  { get; init; }
     public Bindable<int>                      RowGap    { get; init; } = 0;
     public Bindable<int>                      ColumnGap { get; init; } = 0;
     public Bindable<Spacing>                  Padding   { get; init; } = default;
@@ -17,6 +17,21 @@ public class Grid : IElement {
 
     public Grid(params GridCell[] children) {
         Children = children;
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<IElement> GetChildren() {
+        var children = Children.AsT;
+
+        if (children == null)
+            yield break;
+
+        foreach (var cell in children) {
+            var el = cell.Element.AsT;
+
+            if (el != null)
+                yield return el;
+        }
     }
 
     public Grid(
@@ -147,7 +162,7 @@ public class Grid : IElement {
     }
 
     public Size2D Measure(LayoutContext context) {
-        var cells = Children.AsT ?? Array.Empty<GridCell>();
+        var cells = Children.AsT ?? [];
         var cols  = Columns.AsT;
         var rows  = Rows.AsT;
 
@@ -207,7 +222,7 @@ public class Grid : IElement {
     }
 
     public void Render(RenderContext context, Size2D parent) {
-        var cells = Children.AsT ?? Array.Empty<GridCell>();
+        var cells = Children.AsT ?? [];
 
         if (cells.Count == 0)
             return;

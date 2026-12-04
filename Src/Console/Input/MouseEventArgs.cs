@@ -15,7 +15,7 @@ public readonly record struct MouseEventArgs {
     public bool         Moved     { get; init; }
 
     public bool IsHover   => Button == MouseButton.RELEASE && Moved;
-    public bool IsPress   => !Released                     && !Moved;
+    public bool IsPress   => !Released                     && !Moved && Button is not MouseButton.WHEEL_UP and not MouseButton.WHEEL_DOWN;
     public bool IsRelease => Released                      && !Moved;
 
     public MouseEventArgs(MouseButton button, KeyModifiers modifiers, Point2D position, bool released, bool moved) {

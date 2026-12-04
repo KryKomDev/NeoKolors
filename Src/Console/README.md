@@ -20,20 +20,19 @@ with advanced diagnostics.
       bracketed paste mode, and multi-level mouse reporting.
     - Monitors and captures user input events
       ([NKConsole.In.cs](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Console/NKConsole.In.cs)),
-      wrapping low-level interop keys and focus transitions.
+      wrapping low-level interop keys, SGR mouse, bracketed paste, VT queries, and focus
+      transitions.
 - **Structured Logging (`NKLogger`)**:
     - A highly performant logger supporting standard logging levels (`Trace`, `Debug`, `Info`,
       `Warn`, `Error`, `Crit`).
     - Supports structured template parameters
       (`NKDebug.Info("Successfully created {Name}", fontName)`).
-    - Features configurable log file backends, including date-time file partitioning and automatic
-      flushing on process exit.
+    - Features `AnsiLogWriter`, `TextLogWriter`, `BinaryLogWriter` (`.blog`), and
+      `CompositeLogWriter`,
+      with `LogFileConfig` date-time file partitioning and automatic flushing.
 - **Exception Visualization (`ExceptionFormatter`)**:
     - Automatically captures and reformats unhandled stack traces into visually descriptive blocks
-      with highlighting.
-    - Can throw
-      custom [FancyException](file:///C:/Users/krystof/Desktop/projects/Libs/NeoKolors/Src/Console/FancyException.cs)
-      bounds, ensuring debugging errors display with clean UI layouts in the terminal.
+      with highlighting (`ExceptionFormat`).
 
 ---
 
@@ -51,7 +50,7 @@ using NeoKolors.Console;
 NKConsole.WriteLine("Important Notice", 0xFF5555);
 
 // Write using a custom style
-var style = new NKStyle(NKColor.FromRgb(0, 255, 0), NKColor.Inherit, TextStyles.Bold);
+var style = new NKStyle(NKColor.FromRgb(0, 255, 0), NKColor.Inherit, NKTextStyles.BOLD);
 NKConsole.WriteLine("Success Output", style);
 ```
 
@@ -61,7 +60,6 @@ Allows configuring mouse reporting and window events:
 
 ```csharp
 using NeoKolors.Console;
-using NeoKolors.Console.Ansi.Mouse;
 
 // Hide the blinking hardware cursor
 NKConsole.HideCursor();
@@ -69,9 +67,13 @@ NKConsole.HideCursor();
 // Open secondary buffer
 NKConsole.EnableAltBuffer();
 
+// Enable SGR mouse reporting & start listening
+NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.ALL;
+NKConsole.StartInputInterception();
+
 // Listen to mouse actions
 NKConsole.Mouse += mouseEvent => {
-    NKConsole.WriteLine($"Mouse clicked at: {mouseEvent.Position}");
+    NKConsole.WriteLine($"Mouse event at: {mouseEvent.Position}");
 };
 ```
 
@@ -83,7 +85,7 @@ Static wrappers around the diagnostic backend:
 using NeoKolors.Console;
 
 // Initialize datetime file logger
-NKDebug.Logger.FileConfig = LogFileConfig.NewDatetime("./logs/{0}.log");
+NKDebug.SetFileLogging(LogFileConfig.NewDatetime("./logs/{0}.log"));
 
 // Log diagnostics
 NKDebug.Info("Application initialized.");

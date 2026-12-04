@@ -32,7 +32,7 @@ public class SettingsElementCollection : IEnumerable<ISettingsElementInfo> {
         _elements.Add(info);
     }
 
-    public ISettingsElementInfo[] Elements => _elements.ToArray();
+    public ISettingsElementInfo[] Elements => [.. _elements];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IEnumerator<ISettingsElementInfo> GetEnumerator() => _elements.GetEnumerator();

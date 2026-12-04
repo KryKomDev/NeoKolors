@@ -1,6 +1,7 @@
 // NeoKolors
 // Copyright (c) krystof 2026
 
+using System.Globalization;
 using System.Text;
 using NeoKolors.Common;
 using OneOf;
@@ -79,7 +80,7 @@ public sealed class TextLogWriter : ILogWriter, IAsyncDisposable {
         Output.Flush();
     }
 
-    private string GetTimestamp(NKLogRecord record) => record.Timestamp.ToString(Config.TimeFormat);
+    private string GetTimestamp(NKLogRecord record) => record.Timestamp.ToString(Config.TimeFormat, CultureInfo.CurrentCulture);
 
     private static string GetLevel(NKLogRecord record) {
         return record.Level switch {

@@ -17,6 +17,10 @@ headers:
 * **`Bytesized`**: A compact, block-based font style.
 * **`Future`**: A modern sci-fi styled typography look.
 * **`Dummy`**: Fallback font style used for diagnostics.
+* **Built-in FIGlet Fonts**: `Standard`, `Slant`, `Shadow`, and `Block` (loaded via `AssetsProvider`
+  or `NKFontSerializer.DeserializeFiglet`).
+* **Programmatic Built-ins**: `DefaultFont` (standard 1x1 character font) and `JitterFont`
+  (randomized vertical jitter).
 
 ### 1.2 Font Compilation MSBuild Task
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Metriks;
 
 namespace NeoKolors.Extensions.Tests;
@@ -126,7 +127,7 @@ public class EnumerableTests {
 
     [Fact]
     public void AllButFirst_EmptyCollection_ReturnsTrue() {
-        var numbers = new int[0];
+        var numbers = Array.Empty<int>();
 
         var result = numbers.AllButFirst(x => x > 10);
 
@@ -332,7 +333,7 @@ public class EnumerableTests {
             defaultTo: 1
         ).ToArray();
 
-        Assert.Equal([ 10 ], result); // fallback to allSelector
+        Assert.Equal([10], result); // fallback to allSelector
     }
 
     [Fact]
@@ -350,7 +351,7 @@ public class EnumerableTests {
 
     [Fact]
     public void Select_EmptyCollection_ReturnsEmptyResult() {
-        var numbers = new int[0];
+        var numbers = Array.Empty<int>();
 
         var result = numbers.Select(x => x * 2).ToArray();
 
@@ -370,9 +371,9 @@ public class EnumerableTests {
         var words = new[] { "first", "middle", "last" };
 
         var result = words.Select(
-            s => s.ToLower(),
-            s => s.ToUpper(),
-            s => s.ToUpper()
+            s => s.ToLower(CultureInfo.InvariantCulture),
+            s => s.ToUpper(CultureInfo.InvariantCulture),
+            s => s.ToUpper(CultureInfo.InvariantCulture)
         ).ToArray();
 
         Assert.Equal(new[] { "FIRST", "middle", "LAST" }, result);

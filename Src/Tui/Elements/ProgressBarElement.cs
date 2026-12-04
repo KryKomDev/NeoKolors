@@ -81,11 +81,14 @@ public class ProgressBarElement : IElement {
     ///     Initializes a new instance of <see cref="ProgressBarElement" />.
     /// </summary>
     public ProgressBarElement(
-        Bindable<double> value          = default,
-        Bindable<double> min            = default,
-        Bindable<double> max            = default,
-        Bindable<int?>   width          = default,
-        Bindable<bool>   showPercentage = default
+        Bindable<double> value           = default,
+        Bindable<double> min             = default,
+        Bindable<double> max             = default,
+        Bindable<int?>   width           = default,
+        Bindable<bool>   showPercentage  = default,
+        Bindable<char>   filledChar      = default,
+        Bindable<char>   emptyChar       = default,
+        Bindable<bool>   useSmoothBlocks = default
     ) {
         if (value.Value is not null)
             Value = value;
@@ -101,6 +104,15 @@ public class ProgressBarElement : IElement {
 
         if (showPercentage.Value is not null)
             ShowPercentage = showPercentage;
+
+        if (filledChar.Value is not null)
+            FilledChar = filledChar;
+
+        if (emptyChar.Value is not null)
+            EmptyChar = emptyChar;
+
+        if (useSmoothBlocks.Value is not null)
+            UseSmoothBlocks = useSmoothBlocks;
     }
 
     /// <inheritdoc />
@@ -131,7 +143,7 @@ public class ProgressBarElement : IElement {
         var emptyStyle   = context.CurrentStyle.With(EmptyStyle.AsT);
         var percentStyle = context.CurrentStyle.With(PercentageStyle.AsT);
 
-        var cells = new List<AnsiChar>(totalWidth);
+        var x = 0;
 
         if (UseSmoothBlocks.AsT) {
             var exactFilled = ratio * barWidth;
@@ -140,32 +152,30 @@ public class ProgressBarElement : IElement {
             var fracIndex   = (int)Math.Clamp(remainder * 8, 0, 7);
 
             for (var i = 0; i < fullBlocks && i < barWidth; i++)
-                cells.Add(new AnsiChar(FilledChar.AsT, filledStyle));
+                context.Draw(new AnsiChar(FilledChar.AsT, filledStyle), x++, 0, 0);
 
             var drawn = fullBlocks;
 
             if (drawn < barWidth && fracIndex > 0) {
-                cells.Add(new AnsiChar(SMOOTH_BLOCKS[fracIndex], filledStyle));
+                context.Draw(new AnsiChar(SMOOTH_BLOCKS[fracIndex], filledStyle), x++, 0, 0);
                 drawn++;
             }
 
             for (var i = drawn; i < barWidth; i++)
-                cells.Add(new AnsiChar(EmptyChar.AsT, emptyStyle));
+                context.Draw(new AnsiChar(EmptyChar.AsT, emptyStyle), x++, 0, 0);
         }
         else {
             var filledCount = (int)Math.Round(ratio * barWidth);
 
             for (var i = 0; i < filledCount && i < barWidth; i++)
-                cells.Add(new AnsiChar(FilledChar.AsT, filledStyle));
+                context.Draw(new AnsiChar(FilledChar.AsT, filledStyle), x++, 0, 0);
 
             for (var i = filledCount; i < barWidth; i++)
-                cells.Add(new AnsiChar(EmptyChar.AsT, emptyStyle));
+                context.Draw(new AnsiChar(EmptyChar.AsT, emptyStyle), x++, 0, 0);
         }
 
         if (showPercent && percentStr.Length > 0)
             for (var i = 0; i < percentStr.Length; i++)
-                cells.Add(new AnsiChar(percentStr[i], percentStyle));
-
-        context.Draw(new AnsiString(cells), 0, 0, 0);
+                context.Draw(new AnsiChar(percentStr[i], percentStyle), x++, 0, 0);
     }
 }

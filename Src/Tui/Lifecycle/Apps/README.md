@@ -41,7 +41,7 @@ host.Start();
 `NKAppView` connects a root `IElement` layout tree to an `ICharScreen` and `HitMap`:
 
 - Manages dirty tracking (`Invalidate()`, `IsDirty`, `ResetDirty()`).
-- Fires lifecycle events: `BeforeRender`, `Render`, `AfterRender`.
+- Fires lifecycle events: `BeforeRender`, `Invalidated`, `AfterRender`.
 - Replaces or updates the active UI hierarchy seamlessly (`view.RootElement = BuildUi()`).
 
 ```csharp
@@ -65,8 +65,8 @@ stateSignal.Changed += () => {
 Maintains high frame rates when the application is focused, and throttles down when the application
 loses focus:
 
-- `ActiveFps`: Target FPS when focused (e.g. 60 FPS).
-- `BackgroundFps`: Target FPS when inactive (e.g. 10 FPS) to drastically reduce CPU usage.
+- `ActiveFps`: Target FPS when focused (default `60` FPS).
+- `BackgroundFps`: Target FPS when inactive (default `5` FPS) to drastically reduce CPU usage.
 - `RenderOnlyWhenDirty`: Only renders frames if `view.IsDirty` is true.
 - `SignalWakeup()`: Thread-safe signal to immediately awaken the loop from sleeping on user
   interaction.
@@ -74,13 +74,11 @@ loses focus:
 ```csharp
 var loopStrategy = new ThrottledAppLoopStrategy {
     ActiveFps = 60,
-    BackgroundFps = 10,
+    BackgroundFps = 5,
     RenderOnlyWhenDirty = true
 };
 
-while (host.State != LifecycleState.STOPPED) {
-    loopStrategy.Tick(host, view);
-}
+loopStrategy.Run(host, view);
 ```
 
 #### `LazyAppLoopStrategy`

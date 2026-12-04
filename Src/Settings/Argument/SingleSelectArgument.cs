@@ -49,8 +49,8 @@ public class SingleSelectArgument<T> : IArgument<T>, IXsdArgument where T : notn
             values.Add((TEnum)v);
 
         return defaultValue is null
-            ? new SingleSelectArgument<TEnum>(values.ToArray())
-            : new SingleSelectArgument<TEnum>(values.ToArray(), defaultValue);
+            ? new SingleSelectArgument<TEnum>([.. values])
+            : new SingleSelectArgument<TEnum>([.. values], defaultValue);
     }
 
     public void Set(T value) {

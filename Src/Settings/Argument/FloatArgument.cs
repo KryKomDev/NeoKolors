@@ -39,7 +39,7 @@ public class FloatArgument : IArgument<float>, IXsdArgument {
             float v;
 
             try {
-                v = float.Parse(s);
+                v = float.Parse(s, CultureInfo.InvariantCulture);
             }
             catch (FormatException e) {
                 throw new ArgumentInputFormatException(typeof(float), s, e.Message);

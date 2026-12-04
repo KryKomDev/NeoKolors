@@ -1,15 +1,16 @@
 ﻿<FontConfig xmlns="https://krykomdev.github.io/NeoKolors/Schemas/Fonts/v3/">
     <Name>Dummy</Name>
     <Author>KryKom (kry.k.kom@gmail.com)</Author>
-    <LicenseType>MPL-2.0</LicenseType>
+    <LicenseType>OFL-1.1</LicenseType>
     <Ligatures>true</Ligatures>
-    <LetterSpacing>2</LetterSpacing>
+    <LetterSpacing>0</LetterSpacing>
     <Leading>5</Leading>
     <Variable>
         <Kerning>true</Kerning>
-        <WordSpacing>5</WordSpacing>
+        <WordSpacing>3</WordSpacing>
     </Variable>
     <Defaults>
-        <Mask>custom-bckg: 'b'</Mask>
+        <Mask>custom-bckg: &apos;b&apos;</Mask>
+        <AlignPointMarkers>+*</AlignPointMarkers>
     </Defaults>
 </FontConfig>

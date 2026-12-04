@@ -71,31 +71,37 @@ public class AppLifecycleTests {
 
     [Fact]
     public void LazyAppLoopStrategy_RendersWhenDirtyAndWoken() {
-        var       host     = new AppLifecycleHost();
-        var       view     = new MockAppView();
-        using var strategy = new LazyAppLoopStrategy();
+        var host     = new AppLifecycleHost();
+        var view     = new MockAppView();
+        var strategy = new LazyAppLoopStrategy();
+        var cts      = new CancellationTokenSource();
 
         host.Start();
 
-        using var cts    = new CancellationTokenSource();
-        var       thread = new Thread(() => strategy.Run(host, view, cts.Token));
-        thread.Start();
+        var token  = cts.Token;
+        var thread = new Thread(() => strategy.Run(host, view, token));
 
-        // Initial render occurred
-        Thread.Sleep(50);
-        Assert.True(view.RenderCount >= 1);
-        var initialCount = view.RenderCount;
+        try {
+            thread.Start();
 
-        // Invalidate view and signal wakeup
-        view.Invalidate();
-        strategy.SignalWakeup();
-        Thread.Sleep(50);
-        Assert.True(view.RenderCount > initialCount);
+            // Initial render occurred
+            Thread.Sleep(50);
+            Assert.True(view.RenderCount >= 1);
+            var initialCount = view.RenderCount;
 
-        // Stop host and join thread
-        host.Stop();
-        strategy.SignalWakeup();
-        cts.Cancel();
-        thread.Join(500);
+            // Invalidate view and signal wakeup
+            view.Invalidate();
+            strategy.SignalWakeup();
+            Thread.Sleep(50);
+            Assert.True(view.RenderCount > initialCount);
+        }
+        finally {
+            host.Stop();
+            strategy.SignalWakeup();
+            cts.Cancel();
+            thread.Join(500);
+            cts.Dispose();
+            strategy.Dispose();
+        }
     }
 }

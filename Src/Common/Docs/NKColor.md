@@ -34,7 +34,7 @@ An `NKColor` instance can represent four distinct color states, defined by the `
 | State             | ColorType           | Description                                                 | Example / Constructor             |
 |-------------------|---------------------|-------------------------------------------------------------|-----------------------------------|
 | **Default**       | `DEFAULT` (0)       | Represents the default terminal color state.                | `NKColor.Default`                 |
-| **Console Color** | `CONSOLE_COLOR` (1) | Standard 16 console colors mapped via `NKConsoleColor`.     | `new NKColor(NKConsoleColor.Red)` |
+| **Console Color** | `CONSOLE_COLOR` (1) | Standard 256 console colors mapped via `NKConsoleColor`.    | `new NKColor(NKConsoleColor.RED)` |
 | **RGB TrueColor** | `RGB` (2)           | Full 24-bit RGB TrueColor.                                  | `NKColor.FromRgb(255, 128, 0)`    |
 | **Inherit**       | `INHERIT` (3)       | Represents an inherited state (bubbles down layout panels). | `NKColor.Inherit`                 |
 

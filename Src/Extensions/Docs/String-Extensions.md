@@ -44,14 +44,33 @@ Formats the composite string using `string.Format` with invariant culture defaul
 string output = "Result: {0}".Format(42);
 ```
 
-### 1.5 `InRange(int startIndex, int endIndex)`
+### 1.6 `VisiblePadLeft`, `VisiblePadRight`, `VisiblePadCenter` & `PadLinesLeft`
 
-Extracts a substring from `startIndex` (inclusive) to `endIndex` (exclusive).
+Pad ANSI-styled strings using visible character length (`GetPlainLength()`) so columns align even
+when escape sequences are present.
 
-### 1.6 `ToRoman(bool lowercase = false)`
+### 1.7 Substring, Shrinking & Unescaping
 
-Converts an integer (value 1 to 3999) to its Roman numeral representation.
+- **`SafeSubstring(...)`**, **`InRange(int startIndex, int endIndex)`**
+- **`SubstringUntil(string)`**, **`SubstringAfter(string)`**, **`SubstringBetween(string, string)`**
+- **`Shrink(int maxLength)`**: Truncates text with ellipsis when exceeding `maxLength`.
+- **`Unescape()`** & **`StructuredFormat(...)`**
+
+### 1.8 `string.ToRoman(int number, bool lowercase = false)`
+
+Converts an integer (value 1 to 3999) to its Roman numeral representation:
 
 ```csharp
-string roman = 1994.ToRoman(); // Returns "MCMXCIV"
+string roman = string.ToRoman(1994); // Returns "MCMXCIV"
 ```
+
+---
+
+## 2. Character Extensions (`CharExtensions`)
+
+`NeoKolors.Extensions.CharExtensions` adds character classification and diacritic helpers:
+
+- **`IsVowel()`**, **`IsBasicVowel()`**, **`IsExtendedVowel()`**, **`IsConsonant()`** (plus
+  upper/lower variants)
+- **`SeparateDiacritics()`**, **`ToSpacing()`**, **`ToCombining()`**, **`ToDisplay()`**
+- **`TryParseEsc(out char)`**, **`ParseEsc()`**, **`ToStringEsc()`**

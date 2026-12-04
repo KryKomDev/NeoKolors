@@ -1,6 +1,7 @@
 // 
 // NeoKolors//
 
+using System.Globalization;
 using static NeoKolors.Common.NKConsoleColor;
 using static NeoKolors.Common.NKTextStyles;
 
@@ -85,7 +86,7 @@ public class NKStyleTests {
     public void ToString_WithFormats_ShouldReturnExpectedStrings() {
         var style = new NKStyle(RED, BLACK, BOLD);
 
-        Assert.Contains("FColor: RED, BColor: BLACK, Bold", style.ToString("P", null));
+        Assert.Contains("FColor: RED, BColor: BLACK, Bold", style.ToString("P", CultureInfo.InvariantCulture));
         Assert.StartsWith("\e[", style.ToAnsi());
     }
 
@@ -102,27 +103,35 @@ public class NKStyleTests {
         object?      expectedB,
         NKTextStyles expectedStyles
     ) {
-        var style = NKStyle.Parse(input);
+        var style = NKStyle.Parse(input, CultureInfo.InvariantCulture);
         Assert.Equal(expectedStyles, style.Styles);
 
-        if (expectedF is NKConsoleColor fConsole)
-            Assert.Equal((NKColor)fConsole, style.FColor);
-        else if (expectedF is int fInt)
-            Assert.Equal((NKColor)fInt, style.FColor);
-        else if (input.Contains("f#default"))
-            Assert.True(style.IsFColorDefault);
+        switch (expectedF) {
+            case NKConsoleColor fConsole: Assert.Equal((NKColor)fConsole, style.FColor); break;
+            case int fInt:                Assert.Equal((NKColor)fInt,     style.FColor); break;
+            default: {
+                if (input.Contains("f#default"))
+                    Assert.True(style.IsFColorDefault);
 
-        if (expectedB is NKConsoleColor bConsole)
-            Assert.Equal((NKColor)bConsole, style.BColor);
-        else if (expectedB is int bInt)
-            Assert.Equal((NKColor)bInt, style.BColor);
-        else if (input.Contains("b#inherit"))
-            Assert.True(style.IsBColorInherit);
+                break;
+            }
+        }
+
+        switch (expectedB) {
+            case NKConsoleColor bConsole: Assert.Equal((NKColor)bConsole, style.BColor); break;
+            case int bInt:                Assert.Equal((NKColor)bInt,     style.BColor); break;
+            default: {
+                if (input.Contains("b#inherit"))
+                    Assert.True(style.IsBColorInherit);
+
+                break;
+            }
+        }
     }
 
     [Fact]
     public void TestParse_EmptyString_ReturnsDefault() {
-        var style = NKStyle.Parse("");
+        var style = NKStyle.Parse("", CultureInfo.InvariantCulture);
         Assert.Equal(NKStyle.Default, style);
     }
 
@@ -132,12 +141,12 @@ public class NKStyleTests {
     [InlineData("f#invalid-color")]
     [InlineData("b#not-a-color")]
     public void TestParse_InvalidInputs_ThrowsFormatException(string input) {
-        Assert.Throws<FormatException>(() => NKStyle.Parse(input));
+        Assert.Throws<FormatException>(() => NKStyle.Parse(input, CultureInfo.InvariantCulture));
     }
 
     [Fact]
     public void TestTryParse_Success() {
-        var ok = NKStyle.TryParse("f#green; bold", out var style);
+        var ok = NKStyle.TryParse("f#green; bold", CultureInfo.InvariantCulture, out var style);
         Assert.True(ok);
         Assert.Equal((NKColor)GREEN, style.FColor);
         Assert.True(style.Styles.HasFlag(BOLD));
@@ -145,7 +154,7 @@ public class NKStyleTests {
 
     [Fact]
     public void TestTryParse_Failure() {
-        var ok = NKStyle.TryParse("invalid-part", out var style);
+        var ok = NKStyle.TryParse("invalid-part", CultureInfo.InvariantCulture, out var style);
         Assert.False(ok);
         Assert.Equal(default, style);
     }
@@ -364,5 +373,19 @@ public class NKStyleTests {
         Assert.Equal(original.Styles,          deserialized.Styles);
         Assert.Equal(original.InheritedStyles, deserialized.InheritedStyles);
         Assert.Equal(original.Underline,       deserialized.Underline);
+    }
+
+    [Fact]
+    public void WithInherit_DoesNotLeakInheritedFlags_AndUnderlineResetsCleanly() {
+        var resolved = NKStyle.Default.With(NKStyle.Inherit);
+        Assert.Equal(NONE, resolved.InheritedStyles);
+
+        var underlined = new NKStyle(WHITE, BLACK, UNDERLINE);
+        var escToPlain = NKStyle.GetEscSeq(underlined, resolved);
+        Assert.Contains("24", escToPlain);
+
+        var curly    = NKStyle.Default with { Underline = new NKUnderlineStyle(NKColor.Default, NKUnderlineType.CURLY) };
+        var escCurly = NKStyle.GetEscSeq(curly, NKStyle.Default);
+        Assert.Equal("\e[24m", escCurly);
     }
 }

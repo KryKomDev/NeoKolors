@@ -87,7 +87,6 @@ You can load a font from an XML package or compile it into a binary `.nkf` file 
 
 ```csharp
 using NeoKolors.Tui.Fonts;
-using NeoKolors.Tui.Fonts.Serialization;
 
 // Load font from an XML directory
 NKFont? xmlFont = NKFontSerializer.DeserializeXml("Paths/MyFontDirectory");

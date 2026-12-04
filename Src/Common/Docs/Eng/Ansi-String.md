@@ -39,4 +39,18 @@ of an RGB color. The following examples show some color markers:
 > When trying to convert a preset color string call `Replace('-', '_')`
 > and `ToUpper` on the section so the parser doesn't have to check the case.
 
-It is also possible to escape the markers using the double curly bracket (`{{`, `}}`) syntax.
+It is also possible to negate text style flags with `{:!b}` (or `{:!bu}`) and escape literal
+braces using `{{` and `}}`.
+
+## 3 Building with `AnsiStringBuilder`
+
+For programmatic multi-segment composition without creating intermediate `AnsiString` objects,
+use `AnsiStringBuilder`:
+
+```csharp
+var sb = new AnsiStringBuilder();
+sb.CurrentStyle = new NKStyle(NKColor.Cyan, NKColor.Inherit, NKTextStyles.BOLD);
+sb.Append("Status: ");
+sb.Append("OK", new NKStyle(NKColor.Green));
+AnsiString result = sb.ToAnsiString();
+```

@@ -44,13 +44,13 @@ using NeoKolors.Tui.Lifecycle.Apps;
 Console.OutputEncoding = Encoding.UTF8;
 
 // 2. Setup low-level debugging logs (optional)
-NKDebug.Logger.Level = LoggerLevel.CRIT | LoggerLevel.ERROR | LoggerLevel.WARN | LoggerLevel.INFO;
-NKDebug.Logger.FileConfig = LogFileConfig.Replace("./app.log");
+NKDebug.SetLogAll();
+NKDebug.SetFileLogging(LogFileConfig.Replace("./app.log"));
 
-// 3. State variable
-int counter = 0;
+// 3. Reactive state via Signal<T>
+var counter = new Signal<int>(0);
 
-// 4. Initialize screen, hit map, and lifecycle host
+// 4. Initialize screen, hit map, dispatchers, and lifecycle host
 var initialSize = NKConsole.WindowSize;
 var screen = new NKCharScreen(initialSize.X > 0 ? initialSize : new Size2D(80, 24));
 var hitMap = new HitMap();
@@ -58,58 +58,53 @@ var mouseDispatcher = new ElementsMouseDispatcher();
 var host = new AppLifecycleHost();
 var loopStrategy = new ThrottledAppLoopStrategy {
     ActiveFps = 60,
-    BackgroundFps = 10,
+    BackgroundFps = 5,
     RenderOnlyWhenDirty = true
 };
 
 // 5. Declare the UI builder function
 IElement BuildUi() {
-    var flex = new Flex {
-        Direction = FlexDirection.Column,
-        Justify = FlexJustify.Center,
-        Align = FlexAlign.Center,
-        Width = screen.Size.X,
-        Height = screen.Size.Y,
-        Gap = 1
-    };
+    var title = new Text(new AnsiString(
+        "Welcome to NeoKolors TUI!",
+        new NKStyle(NKColor.FromRgb(0, 220, 180), NKColor.Inherit, NKTextStyles.BOLD)
+    ));
 
-    var title = new Text("Welcome to NeoKolors TUI!") {
-        Style = new NKStyle(NKColor.FromRgb(0, 220, 180), NKColor.Inherit, TextStyles.Bold)
-    };
+    // Reactive text: binds directly to Signal<int> via Func<AnsiString>
+    var counterText = new Text((Func<AnsiString>)(() => new AnsiString(
+        $"Clicks: {counter.Value}",
+        new NKStyle(NKColor.FromRgb(255, 215, 0), NKColor.Inherit)
+    )));
 
-    var counterText = new Text($"Clicks: {counter}") {
-        Style = new NKStyle(NKColor.FromRgb(255, 215, 0), NKColor.Inherit)
-    };
+    var btn = Button.FromText(
+        " [ Click Me ] ",
+        onClick: _ => counter.Value++,
+        normalStyle: new NKStyle(NKColor.White, NKColor.FromRgb(40, 80, 160), NKTextStyles.BOLD),
+        hoverStyle: new NKStyle(NKColor.White, NKColor.FromRgb(60, 120, 240), NKTextStyles.BOLD)
+    );
 
-    var btn = new Button {
-        Text = " [ Click Me ] ",
-        NormalStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(40, 80, 160), TextStyles.Bold),
-        HoverStyle = new NKStyle(NKColor.FromRgb(255, 255, 255), NKColor.FromRgb(60, 120, 240), TextStyles.Bold)
-    };
+    var box = new Border(
+        element: btn,
+        style: NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180)),
+        padding: new Spacing(Dimension.Chars(1), Dimension.Chars(2))
+    );
 
-    // Button click handler
-    btn.OnClick += () => {
-        counter++;
-        view.RootElement = BuildUi();
-        view.Invalidate();
-        loopStrategy.SignalWakeup();
-    };
-
-    var box = new Border(btn) {
-        Title = " Interactive Button ",
-        Padding = new Spacing(2, 1),
-        Style = NKBorderStyle.GetRounded(NKColor.FromRgb(0, 220, 180))
-    };
-
-    flex.Add(title);
-    flex.Add(counterText);
-    flex.Add(box);
-
-    return flex;
+    return new Flex(
+        children: new IElement[] { title, counterText, box },
+        direction: FlexDirection.COLUMN,
+        justifyContent: JustifyContent.CENTER,
+        alignItems: FlexAlign.CENTER,
+        gap: 1,
+        sizing: new Sizing(Dimension.Chars(screen.Width), Dimension.Chars(screen.Height))
+    );
 }
 
 // 6. Instantiate the view presenter
 var view = new NKAppView(BuildUi(), screen, hitMap);
+
+counter.Changed += () => {
+    view.Invalidate();
+    loopStrategy.SignalWakeup();
+};
 
 // 7. Responsive window resize handling
 view.BeforeRender += () => {
@@ -138,12 +133,15 @@ NKConsole.Key += k => {
 try {
     NKConsole.HideCursor();
     NKConsole.EnableAltBuffer();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.ALL;
+    NKConsole.StartInputInterception();
     host.Start();
 
-    while (host.State != LifecycleState.STOPPED) {
-        loopStrategy.Tick(host, view);
-    }
+    loopStrategy.Run(host, view);
 } finally {
+    host.Stop();
+    NKConsole.InputDriver.Config.MouseReportLevel = ReportedMouseEvents.NONE;
+    NKConsole.StopInputInterception();
     NKConsole.DisableAltBuffer();
     NKConsole.ShowCursor();
 }

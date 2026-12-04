@@ -14,6 +14,42 @@ public class ProgressContext {
     private readonly ProgressBarElement _progressBar;
     private readonly Signal<string>     _descriptionSignal;
     private readonly InlineContext      _inlineContext;
+    private readonly Text?              _titleElement;
+
+    /// <summary>
+    ///     Gets the underlying progress bar element being rendered.
+    /// </summary>
+    public ProgressBarElement ProgressBar => _progressBar;
+
+    /// <summary>
+    ///     Gets the underlying progress bar element being rendered (alias for
+    ///     <see cref="ProgressBar" />).
+    /// </summary>
+    public ProgressBarElement Element => _progressBar;
+
+    /// <summary>
+    ///     Gets the optional <see cref="Text" /> element displaying the title/description.
+    /// </summary>
+    public Text? TitleElement => _titleElement;
+
+    /// <summary>
+    ///     Gets the reactive signal holding the description title text.
+    /// </summary>
+    public Signal<string> DescriptionSignal => _descriptionSignal;
+
+    /// <summary>
+    ///     Gets the underlying inline execution context.
+    /// </summary>
+    public InlineContext InlineContext => _inlineContext;
+
+    /// <summary>
+    ///     Gets or sets whether the widget remains rendered on the console after execution
+    ///     finishes.
+    /// </summary>
+    public bool PersistOnExit {
+        get => _inlineContext.PersistOnExit;
+        set => _inlineContext.PersistOnExit = value;
+    }
 
     /// <summary>
     ///     Gets or sets the current progress value between 0.0 and 1.0.
@@ -50,12 +86,19 @@ public class ProgressContext {
     public ProgressContext(
         ProgressBarElement progressBar,
         Signal<string>     descriptionSignal,
-        InlineContext      inlineContext
+        InlineContext      inlineContext,
+        Text?              titleElement = null
     ) {
         _progressBar       = progressBar;
         _descriptionSignal = descriptionSignal;
         _inlineContext     = inlineContext;
+        _titleElement      = titleElement;
     }
+
+    /// <summary>
+    ///     Requests an immediate screen redraw.
+    /// </summary>
+    public void Invalidate() => _inlineContext.Invalidate();
 
     /// <summary>
     ///     Reports a progress update and immediately requests a screen redraw.

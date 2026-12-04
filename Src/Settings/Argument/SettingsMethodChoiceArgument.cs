@@ -22,7 +22,7 @@ public class SettingsMethodChoiceArgument : SingleSelectArgument<string>, IXsdAr
     ///     A new instance of <see cref="SettingsMethodChoiceArgument" /> based on the options
     ///     from the settings group.
     /// </returns>
-    public static SettingsMethodChoiceArgument FromGroup(SettingsMethodGroup group) => new(group.Options.Select(option => option.Name).ToArray());
+    public static SettingsMethodChoiceArgument FromGroup(SettingsMethodGroup group) => new([.. group.Options.Select(option => option.Name)]);
 
     // This is technically unnecessary, but it is faster as it does not call ToString
     public new string ToXsd() =>

@@ -197,4 +197,31 @@ public class WindowsDriverTests {
         using var driver = new WindowsOutputDriver();
         Assert.NotNull(driver);
     }
+
+    [WindowsFact]
+    public unsafe void WindowsInputRecord_RawBufferRead_PreservesCtrlSKeyRecord() {
+        Assert.Equal(20, sizeof(WinImports.WinInputRecord));
+
+        Span<byte> raw = stackalloc byte[20];
+        raw.Clear();
+
+        // Simulate Win32 INPUT_RECORD for Ctrl+S key-down (EventType=1, bKeyDown=1, VK_S=0x53, uChar=0x13, LEFT_CTRL=0x08)
+        raw[0]  = 1;
+        raw[4]  = 1;
+        raw[10] = 0x53;
+        raw[14] = 0x13;
+        raw[16] = 0x08;
+
+        WinImports.WinInputRecord record;
+
+        fixed (byte* src = raw) {
+            record = *(WinImports.WinInputRecord*)src;
+        }
+
+        var args = new KeyEventArgs(record.Key);
+        Assert.True(args.Down);
+        Assert.Equal(KeyCode.S, args.Key);
+        Assert.True(args.Modifiers.GetHasCtrl());
+        Assert.Equal('\u0013', args.Char);
+    }
 }

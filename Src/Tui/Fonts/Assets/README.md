@@ -173,7 +173,7 @@ To manually load and register these fonts into the global `FontAtlas`:
 ```csharp
 using NeoKolors.Tui.Fonts.Assets;
 
-// Registers "Bytesized", "Future", and "Dummy"
+// Registers "Bytesized", "Future", "Dummy", and FIGlet fonts ("Standard", "Slant", "Shadow", "Block")
 AssetsProvider.RegisterFonts();
 ```
 
