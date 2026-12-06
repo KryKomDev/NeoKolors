@@ -40,6 +40,11 @@
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
+        <!-- NKFont does not use SkiaSharp image rendering; exclude huge transitive native assets (~157 MB/TFM) from the tool package -->
+        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.156.1" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.156.1" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="4.156.1" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="4.156.1" ExcludeAssets="all" PrivateAssets="all"/>
     </ItemGroup>
 
     <ItemGroup>
