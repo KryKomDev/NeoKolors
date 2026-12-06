@@ -86,4 +86,19 @@
     <Component Symbol="7" File="digits/7.nkg"/>
     <Component Symbol="8" File="digits/8.nkg"/>
     <Component Symbol="9" File="digits/9.nkg"/>
+    <Component Symbol="+" File="special/plus.nkg"/>
+    <Component Symbol="-" File="special/dash.nkg"/>
+    <Component Symbol="/" File="special/slash.nkg"/>
+    <Component Symbol="\\" File="special/backslash.nkg"/>
+    <Component Symbol="*" File="special/asterisk.nkg"/>
+    <Component Symbol="=" File="special/equal.nkg"/>
+    <Component Symbol="\x3c" File="special/lt.nkg"/>
+    <Component Symbol="\x3e" File="special/gt.nkg"/>
+    <Component Symbol="(" File="special/lparen.nkg"/>
+    <Component Symbol=")" File="special/rparen.nkg"/>
+    <Component Symbol="}" File="special/rbrace.nkg"/>
+    <Component Symbol="{" File="special/lbrace.nkg"/>
+    <Component Symbol="[" File="special/lbracket.nkg"/>
+    <Component Symbol="]" File="special/rbracket.nkg"/>
+    <Component Symbol="\x22" File="special/quote.nkg"/>
 </FontMap>

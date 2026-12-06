@@ -186,7 +186,7 @@
         "template": [
             "default",
             "modern",
-            "templates/dokfx"
+            "templates/phasek"
         ],
         "globalMetadata": {
             "_appName": "NeoKolors",

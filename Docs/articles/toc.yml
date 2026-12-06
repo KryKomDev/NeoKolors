@@ -86,6 +86,8 @@
       href: ../../Src/Tui/Docs/Tutorial-Quickstart.md
     - name: Core Canvas, Screen & RenderContext
       href: ../../Src/Tui/Docs/Core/Canvas-and-Screen.md
+    - name: RenderContext & Related Structures
+      href: ../../Src/Tui/Docs/Core/RenderContext-and-Rendering.md
     - name: Styling, Borders & Coloring
       href: ../../Src/Tui/Docs/Styles/Styling-System.md
     - name: Elements Suite

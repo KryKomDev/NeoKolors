@@ -192,6 +192,7 @@ public sealed class BadgeElement : IElement {
 ## Next Steps
 
 - [Core Canvas, Screen & RenderContext](../../../Src/Tui/Docs/Core/Canvas-and-Screen.md)
+- [RenderContext & Related Structures](../../../Src/Tui/Docs/Core/RenderContext-and-Rendering.md)
 - [Styling, Borders & Coloring](../../../Src/Tui/Docs/Styles/Styling-System.md)
 - [Elements Suite](../../../Src/Tui/Elements/README.md)
 - [Tutorial 7: TUI Forms, Keyboard Focus & Popups](06-Tui-Forms-Focus-and-Popups.md)

@@ -26,6 +26,11 @@ public class NKCharScreen : NKCharCanvas, ICharScreen {
         Profiler.Global.Register(_screenProfiler);
     }
 
+    public NKCharScreen(NKCharCanvas canvas) : base(canvas) {
+        _screenProfiler = new Profiler.ScreenProfiler();
+        Profiler.Global.Register(_screenProfiler);
+    }
+
     public void Render() {
         lock (_renderLock) {
             _screenProfiler.Start_Screen_Total();

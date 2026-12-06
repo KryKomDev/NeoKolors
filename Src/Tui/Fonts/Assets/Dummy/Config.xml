@@ -10,7 +10,8 @@
         <WordSpacing>3</WordSpacing>
     </Variable>
     <Defaults>
-        <Mask>custom-bckg: &apos;b&apos;</Mask>
-        <AlignPointMarkers>+*</AlignPointMarkers>
+        <Mask>forg</Mask>
+        <Align>top</Align>
+        <AlignPointReplace>forg</AlignPointReplace>
     </Defaults>
 </FontConfig>

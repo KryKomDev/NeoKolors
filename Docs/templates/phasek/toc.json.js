@@ -1,0 +1,108 @@
+var extension = require("./toc.extension.js");
+
+exports.transform = function (model) {
+  if (extension && extension.preTransform) {
+    model = extension.preTransform(model);
+  }
+
+  if (model.memberLayout === "SeparatePages") {
+    model = transformMemberPage(model);
+  }
+
+  if (extension && extension.postTransform) {
+    model = extension.postTransform(model);
+  }
+
+  for (var key in model) {
+    if (key[0] === "_") {
+      delete model[key];
+    }
+  }
+
+  return {
+    content: JSON.stringify(model)
+  };
+};
+
+function transformMemberPage(model) {
+  var groupNames = {
+    constructor: { key: "constructorsInSubtitle" },
+    field: { key: "fieldsInSubtitle" },
+    property: { key: "propertiesInSubtitle" },
+    method: { key: "methodsInSubtitle" },
+    event: { key: "eventsInSubtitle" },
+    operator: { key: "operatorsInSubtitle" },
+    eii: { key: "eiisInSubtitle" },
+    class: { key: "classesInSubtitle" },
+    struct: { key: "structsInSubtitle" },
+    enum: { key: "enumsInSubtitle" },
+    interface: { key: "interfacesInSubtitle" },
+    namespace: { key: "namespacesInSubtitle" },
+    delegate: { key: "delegatesInSubtitle" }
+  };
+
+  var groupBy = [
+    "Constructor",
+    "Field",
+    "Property",
+    "Method",
+    "Event",
+    "Operator",
+    "Eii"
+  ];
+
+  groupChildren(model);
+  transformItem(model, 1);
+  return model;
+
+  function groupChildren(item) {
+    if (!item || !item.items || item.items.length === 0) {
+      return;
+    }
+    var grouped = {};
+    var items = [];
+    item.items.forEach(function (element) {
+      groupChildren(element);
+      if (element.type && groupBy.indexOf(element.type) !== -1) {
+        var type = element.isEii ? "eii" : element.type.toLowerCase();
+        if (!grouped.hasOwnProperty(type)) {
+          if (!groupNames.hasOwnProperty(type)) {
+            groupNames[type] = { name: element.type };
+          }
+          grouped[type] = [];
+        }
+        grouped[type].push(element);
+      } else {
+        items.push(element);
+      }
+    });
+
+    for (var key in groupNames) {
+      if (groupNames.hasOwnProperty(key) && grouped.hasOwnProperty(key)) {
+        items.push({
+          name: (model.__global && model.__global[groupNames[key].key]) || groupNames[key].name,
+          items: grouped[key]
+        });
+      }
+    }
+
+    item.items = items;
+  }
+
+  function transformItem(item, level) {
+    item.topicHref = item.topicHref || null;
+    item.tocHref = item.tocHref || null;
+    item.name = item.name || null;
+    item.level = level;
+
+    if (item.items && item.items.length > 0) {
+      item.leaf = false;
+      for (var i = 0; i < item.items.length; i++) {
+        transformItem(item.items[i], level + 1);
+      }
+    } else {
+      item.items = [];
+      item.leaf = true;
+    }
+  }
+}

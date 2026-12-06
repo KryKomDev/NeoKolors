@@ -60,6 +60,7 @@ Learn every part of NeoKolors with practical, runnable examples:
 ### 6. NeoKolors.TUI, Elements & Widgets
 - [**TUI Overview**](../../Src/Tui/Docs/Tui-Overview.md): State-driven Text User Interface architecture.
 - [**Core Canvas, Screen & RenderContext**](../../Src/Tui/Docs/Core/Canvas-and-Screen.md): Double-buffered `NKCharCanvas`, `NKCharScreen`, `NKInlineScreen`, `RenderContext`, and `HitMap`.
+- [**RenderContext & Related Structures**](../../Src/Tui/Docs/Core/RenderContext-and-Rendering.md): Deep dive into `RenderState`, `RenderScope`, clipping, style cascading, OSC 8 links, `ZLayers`, `Dim`, and `HitMap` staging.
 - [**Styling, Borders & Coloring**](../../Src/Tui/Docs/Styles/Styling-System.md): `NKBorderStyle`, `NKTableStyle`, `IColoringStrategy`, `Dimension`, `Sizing`, and `Spacing`.
 - [**Elements Suite**](../../Src/Tui/Elements/README.md): Complete guide to layout, form, focus, and overlay elements.
 - [**Elements Hierarchy Spec**](../../Src/Tui/Docs/Elements/Type-Hierarchy.md): Element interfaces (`IElement`, `IFocusableElement`, `IFocusGroup`, `ITickableElement`) and dispatchers.

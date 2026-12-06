@@ -126,8 +126,8 @@ public class NKFontRenderingTests {
 
         Assert.Equal('/', canvas.Data[0, 3].Char);  // Leftmost of first A
         Assert.Equal(' ', canvas.Data[8, 3].Char);  // Char spacing start
-        Assert.Equal(' ', canvas.Data[12, 3].Char); // Space before second A
-        Assert.Equal('/', canvas.Data[13, 3].Char); // Leftmost of second A
+        Assert.Equal(' ', canvas.Data[10, 3].Char); // Space before second A
+        Assert.Equal('/', canvas.Data[11, 3].Char); // Leftmost of second A
     }
 
     [Fact]
@@ -295,12 +295,12 @@ public class NKFontRenderingTests {
         // Now render a partially styled string where the space is not underlined/strikethrough: "{:u}e{:!u} e"
         using var canvas2 = new NKCharCanvas(20, 10);
         var       ansiStr = AnsiString.Parse("{:u}e{:!u} e");
-        font.DrawString(ansiStr!, canvas2, bounds, new NKStyle());
+        font.DrawString(ansiStr, canvas2, bounds);
 
         // Column 5 represents the space/gap in "e e", which is NOT underlined or strikethrough.
         // Ensure that the gap does NOT have custom underline or strikethrough cells rendered (they remain ' ').
-        Assert.Equal(' ', canvas2.Data[5, 4].Char);
-        Assert.Equal(' ', canvas2.Data[5, 2].Char);
+        Assert.Equal(' ', canvas2.Data[6, 4].Char);
+        Assert.Equal(' ', canvas2.Data[6, 2].Char);
     }
 
     [Fact]

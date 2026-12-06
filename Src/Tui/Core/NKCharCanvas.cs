@@ -55,6 +55,18 @@ public class NKCharCanvas : ICharCanvas {
         _zLay.Fill(int.MinValue);
     }
 
+    public NKCharCanvas(NKCharCanvas canvas) {
+        _data   = ListPool2D<NKCell>.Rent(canvas.XSize, canvas.YSize);
+        _zLay   = ListPool2D<int>.Rent(canvas.XSize, canvas.YSize);
+        _images = [];
+
+        _data.Resize(canvas.XSize, canvas.YSize);
+        _zLay.Resize(canvas.XSize, canvas.YSize);
+
+        _data.CopyFrom(canvas._data);
+        _zLay.CopyFrom(canvas._zLay);
+    }
+
     #region Drawing
 
     public void Draw(ICharCanvas canvas, int xOffset, int yOffset, int z) {

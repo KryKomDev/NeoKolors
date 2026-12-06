@@ -24,7 +24,12 @@ public static class PreviewView {
     public static IElement Build(EditorState state) {
         // 1. Text input bar (built-in TextInput + presets)
         var textLabel = new MouseRegion(
-            new Text(new AnsiString(state.PreviewTextInput.HasFocus ? "> Text:" : "┊ Text:", new NKStyle(state.PreviewTextInput.HasFocus ? NKColor.White : NKColor.Gray))),
+            new Text(
+                new AnsiString(
+                    state.PreviewTextInput.HasFocus ? "> Text:" : "┊ Text:",
+                    new NKStyle(state.PreviewTextInput.HasFocus ? NKColor.White : NKColor.Gray)
+                )
+            ),
             _ => state.SetFocus(state.PreviewTextInput)
         );
 
@@ -85,6 +90,11 @@ public static class PreviewView {
             new Text(new AnsiString(state.PreviewAlignButton.HasFocus ? "> Align:" : "┊ Align:", new NKStyle(state.PreviewAlignButton.HasFocus ? NKColor.White : NKColor.Gray))),
             _ => state.SetFocus(state.PreviewAlignButton)
         );
+        
+        var ansiLabel = new MouseRegion(
+            new Text(new AnsiString(state.PreviewAlignButton.HasFocus ? "> Ansi:" : "┊ Ansi:", new NKStyle(state.PreviewAlignButton.HasFocus ? NKColor.White : NKColor.Gray))),
+            _ => state.SetFocus(state.PreviewAlignButton)
+        );
 
         var styleRow = new Flex(
             direction: FlexDirection.ROW,
@@ -93,7 +103,8 @@ public static class PreviewView {
             children: new IElement[] {
                 new Flex(direction: FlexDirection.ROW, gap: 1, alignItems: FlexAlign.CENTER, children: new IElement[] { modeLabel, modeDropdown }),
                 new Flex(direction: FlexDirection.ROW, gap: 1, alignItems: FlexAlign.CENTER, children: new IElement[] { colorsLabel, colorsDropdown }),
-                new Flex(direction: FlexDirection.ROW, gap: 1, alignItems: FlexAlign.CENTER, children: new IElement[] { alignLabel, alignDropdown })
+                new Flex(direction: FlexDirection.ROW, gap: 1, alignItems: FlexAlign.CENTER, children: new IElement[] { alignLabel, alignDropdown }),
+                new Flex(direction: FlexDirection.ROW, gap: 1, alignItems: FlexAlign.CENTER, children: new IElement[] { ansiLabel, state.PreviewAnsiButton })
             }
         );
 
@@ -117,6 +128,7 @@ public static class PreviewView {
 
         if (runtimeFont != null && !string.IsNullOrEmpty(rawInput)) {
             var rawText  = rawInput.Unescape();
+            var text = state.PreviewAnsi ? AnsiString.Parse(rawText) : new AnsiString(rawText);
             var coloring = BuildColoringStrategy(state);
 
             var renderOpts = new TextRenderingOptions(
@@ -129,12 +141,12 @@ public static class PreviewView {
             );
 
             var availWidth   = Math.Max(30, NKConsole.WindowSize.X - 8);
-            var measuredSize = runtimeFont.GetSize(rawText.Ansi, renderOpts, availWidth);
+            var measuredSize = runtimeFont.GetSize(text, renderOpts, availWidth);
 
             // Find missing symbols
             var missingChars = new HashSet<char>();
 
-            foreach (var ch in rawText) {
+            foreach (var ch in text.Plain) {
                 if (ch is ' ' or '\t' or '\n' or '\r')
                     continue;
 
@@ -149,7 +161,7 @@ public static class PreviewView {
             statsMessage = $"Measured: {measuredSize.X} x {measuredSize.Y} chars | Total font glyphs: {runtimeFont.Glyphs.Count}{missingStr}";
 
             var previewScroll = new ScrollViewer(
-                new PreviewCanvasElement(runtimeFont, rawText.Ansi, renderOpts),
+                new PreviewCanvasElement(runtimeFont, text, renderOpts),
                 ScrollBarVisibility.AUTO,
                 ScrollBarVisibility.DISABLED,
                 theme: new ScrollBarTheme {

@@ -318,6 +318,8 @@ public sealed class EditorState {
     public string?                         PreviewRgbError           { get; set; }
     public IElement?                       PreviewColorsDropdownMenu { get; set; }
     public HorizontalAlign                 PreviewAlign              { get; set; } = HorizontalAlign.LEFT;
+    public bool                            PreviewAnsi               { get; set; } = true;
+    public Button                          PreviewAnsiButton         { get; }
 
     public int PreviewGradMode {
         get => (int)PreviewColorMode;
@@ -1525,6 +1527,26 @@ public sealed class EditorState {
         RefreshFileTree();
         SyncSelectedGlyphConfigInputs();
         SyncSelectedFileSizeInputs();
+        
+        PreviewAnsiButton = Button.FromText(
+            PreviewAnsi
+                ? ENABLED_STRING
+                : DISABLED_STRING,
+            _ => {
+                PreviewAnsi = !PreviewAnsi;
+                UpdatePreviewAnsiButton();
+            },
+            borderStyle: NKBorderStyle.Borderless,
+            focusStyle: NKStyle.Inherit
+        );
+    }
+
+    private void UpdatePreviewAnsiButton() {
+        PreviewAnsiButton.Content = new Text(
+            PreviewAnsi
+                ? ENABLED_STRING
+                : DISABLED_STRING
+        );
     }
 
     public void OpenNewGlyphModal(string? presetFilePath = null) {
